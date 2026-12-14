@@ -1,5 +1,5 @@
 import pytest
-from helpers import commit
+from helpers import commit, publish
 
 from gatejigi.core.config import load_criteria, parse_config
 from gatejigi.errors import GatejigiError
@@ -81,8 +81,8 @@ def test_criteria_come_from_base_revision(project):
 
 
 def test_unchanged_config_needs_no_ack(project):
-    (project / "gatejigi.toml").write_text(BASIC.replace('"main"', '"HEAD"'))
-    commit(project)
+    (project / "gatejigi.toml").write_text(BASIC.replace('"main"', '"origin/main"'))
+    publish(project)
     criteria = load_criteria(project)
     assert criteria.source == "base" and criteria.acks == () and criteria.base_rev
 
@@ -106,3 +106,29 @@ def test_unresolvable_base_sets_base_missing(project):
 def test_missing_config_everywhere_is_error(project):
     with pytest.raises(GatejigiError, match="gatejigi setup"):
         load_criteria(project)
+
+
+def test_local_base_is_flagged_because_the_change_can_pick_it(project):
+    (project / "gatejigi.toml").write_text(BASIC.replace('"main"', '"HEAD"'))
+    commit(project)
+    criteria = load_criteria(project)
+    assert any("원격 브랜치가 아님" in a for a in criteria.acks)
+    assert not any("원격 브랜치" in a for a in load_criteria(project, base="HEAD").acks)
+
+
+def test_changing_project_base_is_flagged(project):
+    (project / "gatejigi.toml").write_text(BASIC.replace('"main"', '"origin/main"'))
+    publish(project)
+    run_ref = BASIC.replace('"main"', '"origin/other"')
+    (project / "gatejigi.toml").write_text(run_ref)
+    from helpers import run
+
+    run(project, "update-ref", "refs/remotes/origin/other", "HEAD")
+    criteria = load_criteria(project)
+    assert "project.base 변경: origin/main → origin/other" in criteria.acks
+
+
+@pytest.mark.parametrize("name", ['"../../escaped"', '"a/b"', '"with space"', '".hidden"'])
+def test_check_names_are_restricted(name):
+    with pytest.raises(GatejigiError, match="검사 이름"):
+        parse_config(f'[checks.{name}]\nargv = ["x"]\n')

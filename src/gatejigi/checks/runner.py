@@ -1,3 +1,6 @@
+import contextlib
+import os
+import signal
 import subprocess
 import time
 from pathlib import Path
@@ -23,24 +26,30 @@ def run_command(
     started = time.monotonic()
     status, note, output = "passed", "", b""
     try:
-        done = subprocess.run(  # noqa: S603
+        # Its own process group, so a timeout can stop whatever the check started.
+        proc = subprocess.Popen(  # noqa: S603
             command,
             cwd=root,
+            stdin=subprocess.DEVNULL,
             stdout=subprocess.PIPE,
             stderr=subprocess.STDOUT,
-            timeout=check.timeout_sec,
-            check=False,
+            start_new_session=True,
         )
-        output = done.stdout or b""
-        if done.returncode != 0:
-            status, note = "failed", f"종료 코드 {done.returncode}"
     except FileNotFoundError:
-        status, note = "blocked", f"실행 파일 없음: {command[0]}"
+        proc, status, note = None, "blocked", f"실행 파일 없음: {command[0]}"
     except PermissionError:
-        status, note = "blocked", f"실행 권한 없음: {command[0]}"
-    except subprocess.TimeoutExpired as exc:
-        status, note = "blocked", f"시간 초과: {check.timeout_sec}초"
-        output = exc.stdout or b""
+        proc, status, note = None, "blocked", f"실행 권한 없음: {command[0]}"
+    if proc is not None:
+        try:
+            output, _ = proc.communicate(timeout=check.timeout_sec)
+            if proc.returncode != 0:
+                status, note = "failed", f"종료 코드 {proc.returncode}"
+        except subprocess.TimeoutExpired:
+            status, note = "blocked", f"시간 초과: {check.timeout_sec}초"
+            with contextlib.suppress(ProcessLookupError, PermissionError):
+                os.killpg(proc.pid, signal.SIGKILL)
+            output, _ = proc.communicate()
+        output = output or b""
     duration_ms = int((time.monotonic() - started) * 1000)
     log = None
     if status != "passed":

@@ -21,9 +21,9 @@ def _since(root: Path, criteria: Criteria) -> str | None:
     return merge_base(root, criteria.base_rev) if criteria.base_rev else None
 
 
-def _run_conflicts(root: Path, criteria: Criteria) -> CheckResult:
+def _run_conflicts(root: Path, criteria: Criteria, tree: str) -> CheckResult:
     started = time.monotonic()
-    found = find_conflict_markers(root, changed_paths(root, _since(root, criteria)))
+    found = find_conflict_markers(root, changed_paths(root, _since(root, criteria), tree))
     duration_ms = int((time.monotonic() - started) * 1000)
     status = "failed" if found else "passed"
     note = ("충돌 표시 남음: " + ", ".join(found[:5])) if found else ""
@@ -48,7 +48,6 @@ def run_verify(root: Path, criteria: Criteria, *, only: Sequence[str] = ()) -> E
         if name not in known:
             raise GatejigiError(f"알 수 없는 검사: {name} (가능: {', '.join(known)})")
     tree = tree_hash(root)
-    log_dir = safe_dest(root, f"{STATE_DIR}/logs/{tree[:12]}")
     results: dict[str, CheckResult] = {}
     if only:
         previous = read_evidence(root, tree)
@@ -58,10 +57,11 @@ def run_verify(root: Path, criteria: Criteria, *, only: Sequence[str] = ()) -> E
     selected = [name for name in known if not only or name in only]
     for name in selected:
         if name == CONFLICTS:
-            results[name] = _run_conflicts(root, criteria)
+            results[name] = _run_conflicts(root, criteria, tree)
         else:
             check = criteria.config.checks[name]
-            results[name] = _run_external(root, check, log_dir / f"{name}.log")
+            log_path = safe_dest(root, f"{STATE_DIR}/logs/{tree[:12]}/{name}.log")
+            results[name] = _run_external(root, check, log_path)
 
     if tree_hash(root) != tree:
         raise GatejigiError("검사가 작업 트리를 바꿈: 변경을 확인한 뒤 다시 실행")

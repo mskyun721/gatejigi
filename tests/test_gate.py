@@ -1,5 +1,5 @@
 import pytest
-from helpers import commit, py, run
+from helpers import commit, publish, py, run
 
 from gatejigi.checks.verify import run_verify
 from gatejigi.core.config import load_criteria
@@ -10,7 +10,7 @@ FAIL = py("import sys; sys.exit(1)")
 
 
 def config(static=OK, unit=OK, secrets=OK, risk='["**/auth/**"]', extra=""):
-    parts = ['[project]\nbase = "main"\n']
+    parts = ['[project]\nbase = "origin/main"\n']
     for name, argv in (("static", static), ("unit", unit), ("secrets", secrets)):
         if argv:
             parts.append(f"[checks.{name}]\nargv = {argv}\ntimeout_sec = 30\n")
@@ -26,7 +26,7 @@ def repo(project):
     (project / ".gitignore").write_text(".gatejigi/\n")
     (project / "src").mkdir()
     (project / "src/app.py").write_text("x = 1\n")
-    commit(project)
+    publish(project)
     return project
 
 
@@ -81,7 +81,7 @@ def test_no_evidence_for_current_tree_fails(repo):
 
 def test_failed_check_fails_and_names_the_command(repo):
     (repo / "gatejigi.toml").write_text(config(unit=FAIL))
-    commit(repo)
+    publish(repo)
     result = judge(repo)
     (failure,) = result.failures
     assert failure.startswith("unit: failed") and "gatejigi verify --only unit" in failure
@@ -90,14 +90,14 @@ def test_failed_check_fails_and_names_the_command(repo):
 
 def test_empty_required_slot_fails(repo):
     (repo / "gatejigi.toml").write_text(config(unit=None))
-    commit(repo)
+    publish(repo)
     result = judge(repo)
     assert any(f.startswith("unit: 검사 자리가 비어 있음") for f in result.failures)
 
 
 def test_changed_check_definition_is_judged_by_base(repo):
     (repo / "gatejigi.toml").write_text(config(unit=FAIL))
-    commit(repo)
+    publish(repo)
     (repo / "gatejigi.toml").write_text(config(unit=OK))
     result = judge(repo)
     assert any(f.startswith("unit: failed") for f in result.failures)
@@ -114,7 +114,7 @@ def test_removing_risk_path_in_same_change_still_fails(repo):
 
 def test_blocked_security_check_warns_locally_and_fails_in_ci(repo):
     (repo / "gatejigi.toml").write_text(config(secrets='["no-such-scanner", "{tree}"]'))
-    commit(repo)
+    publish(repo)
     local = judge(repo)
     assert local.passed and any(w.startswith("secrets: 실행하지 못함") for w in local.warnings)
     ci = judge(repo, ci=True)
@@ -123,7 +123,7 @@ def test_blocked_security_check_warns_locally_and_fails_in_ci(repo):
 
 def test_blocked_nonsecurity_check_fails(repo):
     (repo / "gatejigi.toml").write_text(config(unit='["no-such-runner"]'))
-    commit(repo)
+    publish(repo)
     result = judge(repo)
     assert any(f.startswith("unit: 실행하지 못함") for f in result.failures)
 
@@ -167,7 +167,6 @@ def test_workdoc_found_by_branch_name_when_head_is_detached(repo):
     workdoc(repo, "fix", "login")
     commit(repo)
     run(repo, "checkout", "-q", "--detach")
-    run(repo, "branch", "-f", "main", "HEAD~1")
     assert judge(repo, branch="fix/login").passed
     assert not judge(repo, branch=None).passed
 
@@ -222,7 +221,7 @@ def test_more_than_500_logic_lines_warns(repo):
 def test_first_introduction_passes_with_ack(project):
     run(project, "checkout", "-q", "-b", "main")
     (project / "seed.txt").write_text("s\n")
-    commit(project)
+    publish(project)
     (project / "gatejigi.toml").write_text(config())
     (project / ".gitignore").write_text(".gatejigi/\n")
     result = judge(project)
@@ -234,14 +233,112 @@ def test_files_installed_by_setup_do_not_count_as_logic(project):
 
     run(project, "checkout", "-q", "-b", "main")
     (project / "seed.txt").write_text("s\n")
-    commit(project)
+    publish(project)
     assert main(["setup", "--root", str(project), "--host", "claude", "--yes"]) == 0
     with (project / "gatejigi.toml").open("a") as handle:
         handle.write(f"\n[checks.static]\nargv = {OK}\n[checks.unit]\nargv = {OK}\n")
-    result = judge(project, base="main")
+    result = judge(project, base="origin/main")
     assert result.passed, result.failures
 
     workflow = project / ".github/workflows/gatejigi.yml"
     workflow.write_text(workflow.read_text() + "# edited\n" * 60)
-    edited = judge(project, base="main")
+    edited = judge(project, base="origin/main")
     assert any("WORK.md 없음" in f for f in edited.failures)
+
+
+def test_committed_change_cannot_pick_its_own_base(repo):
+    """Review item: base = "HEAD" plus emptied risk paths, all committed, used to pass silently."""
+    (repo / "gatejigi.toml").write_text(config(risk="[]").replace("origin/main", "HEAD"))
+    (repo / "src/auth").mkdir()
+    (repo / "src/auth/login.py").write_text("y = 1\n")
+    commit(repo)
+    result = judge(repo)
+    assert any("원격 브랜치가 아님" in a for a in result.acks)
+    upstream = judge(repo, base="origin/main")
+    assert any("위험 경로 변경" in f for f in upstream.failures)
+
+
+def test_moving_a_file_out_of_a_risk_path_is_still_a_risk_change(repo):
+    (repo / "src/auth").mkdir()
+    (repo / "src/auth/token.py").write_text("t = 1\n" * 20)
+    publish(repo)
+    (repo / "src/misc").mkdir()
+    run(repo, "mv", "src/auth/token.py", "src/misc/token.py")
+    with (repo / "src/misc/token.py").open("a") as handle:
+        handle.write("t = 2\n")
+    result = judge(repo)
+    assert any("위험 경로 변경" in f and "src/auth/token.py" in f for f in result.failures)
+
+
+def test_hand_written_lock_does_not_hide_logic_lines(repo):
+    import hashlib
+    import json
+
+    body = "a = 1\n" * 400
+    (repo / "src/new.py").write_text(body)
+    digest = hashlib.sha256(body.encode()).hexdigest()
+    for source in ("skills/work/SKILL.md", "../outside", "src/new.py"):
+        lock = {
+            "gatejigi_version": "0",
+            "files": {"src/new.py": {"sha256": digest, "source": source}},
+        }
+        (repo / "gatejigi.lock").write_text(json.dumps(lock))
+        result = judge(repo)
+        assert any("WORK.md 없음 (로직 변경 400줄)" in f for f in result.failures), source
+
+
+def test_gitattributes_cannot_zero_the_line_count(repo):
+    (repo / "src/app.py").write_text("x = 1\n" * 300)
+    publish(repo)
+    (repo / "src/app.py").write_text("x = 2\n" * 300)
+    (repo / ".gitattributes").write_text("* -diff\n")
+    result = judge(repo)
+    assert any("WORK.md 없음" in f for f in result.failures)
+
+
+def test_assume_unchanged_flag_cannot_hide_a_risk_file(repo):
+    (repo / "src/auth").mkdir()
+    (repo / "src/auth/login.py").write_text("y = 1\n")
+    publish(repo)
+    run(repo, "update-index", "--assume-unchanged", "src/auth/login.py")
+    (repo / "src/auth/login.py").write_text("y = 2\n")
+    result = judge(repo)
+    assert any("위험 경로 변경" in f for f in result.failures)
+
+
+def test_nested_repository_is_rejected_with_a_clear_message(repo):
+    import pytest as _pytest
+
+    from gatejigi.errors import GatejigiError
+
+    nested = repo / "vendor/lib"
+    nested.mkdir(parents=True)
+    run(nested, "init", "-q")
+    with _pytest.raises(GatejigiError, match="중첩 git 저장소"):
+        judge(repo)
+    (nested / "auth").mkdir()
+    (nested / "auth/x.py").write_text("z = 1\n" * 300)
+    commit(nested)
+    with _pytest.raises(GatejigiError, match="중첩 git 저장소.*vendor/lib"):
+        judge(repo)
+
+
+def test_deleted_risk_file_counts_as_a_risk_change(repo):
+    (repo / "src/auth").mkdir()
+    (repo / "src/auth/login.py").write_text("y = 1\n")
+    publish(repo)
+    (repo / "src/auth/login.py").unlink()
+    assert any("위험 경로 변경" in f for f in judge(repo).failures)
+
+
+def test_pushing_requires_the_worktree_to_match_head(repo):
+    from gatejigi.core.gate import evaluate as _evaluate
+
+    (repo / "src/app.py").write_text("x = 2\n")
+    criteria = load_criteria(repo)
+    run_verify(repo, criteria)
+    dirty = _evaluate(repo, criteria, branch=None, ci=False, pushing=True)
+    assert any("push 대상(HEAD)과 작업 트리가 다름" in f for f in dirty.failures)
+    commit(repo)
+    clean = _evaluate(repo, load_criteria(repo), branch=None, ci=False, pushing=True)
+    assert clean.passed, clean.failures

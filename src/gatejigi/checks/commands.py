@@ -15,7 +15,7 @@ from gatejigi.core.config import (
 )
 from gatejigi.core.evidence import Evidence, append_run
 from gatejigi.core.gate import GateResult, evaluate
-from gatejigi.core.git import STATE_DIR, current_branch, git
+from gatejigi.core.git import STATE_DIR, current_branch, require_top_level
 from gatejigi.core.paths import safe_dest
 from gatejigi.core.workdoc import work_key
 
@@ -61,19 +61,21 @@ def _verify(root: Path, criteria: Criteria, only: list[str], branch: str | None)
 
 def cmd_verify(args: argparse.Namespace) -> int:
     root = Path(args.root)
-    git(root, "rev-parse", "--git-dir")
+    require_top_level(root)
     criteria = load_criteria(root, args.base)
     return _verify(root, criteria, args.only, current_branch(root))
 
 
-def _gate(root: Path, criteria: Criteria, branch: str | None, ci: bool) -> tuple[int, str]:
-    result = evaluate(root, criteria, branch=branch, ci=ci)
+def _gate(
+    root: Path, criteria: Criteria, branch: str | None, ci: bool, pushing: bool = False
+) -> tuple[int, str]:
+    result = evaluate(root, criteria, branch=branch, ci=ci, pushing=pushing)
     return (0 if result.passed else 1), render_gate(result)
 
 
 def cmd_gate(args: argparse.Namespace) -> int:
     root = Path(args.root)
-    git(root, "rev-parse", "--git-dir")
+    require_top_level(root)
     criteria = load_criteria(root, args.base)
     code, text = _gate(root, criteria, args.branch or current_branch(root), args.ci)
     print(text)
@@ -114,12 +116,12 @@ def _ci(root: Path) -> int:
 
 def cmd_hook(args: argparse.Namespace) -> int:
     root = Path(args.root)
-    git(root, "rev-parse", "--git-dir")
+    require_top_level(root)
     if args.stage == "pre-commit":
         return _pre_commit(root)
     if args.stage == "ci":
         return _ci(root)
     criteria = load_criteria(root)
-    code, text = _gate(root, criteria, current_branch(root), False)
+    code, text = _gate(root, criteria, current_branch(root), False, pushing=True)
     print(text)
     return code

@@ -116,3 +116,30 @@ def test_evidence_is_stored_under_the_current_tree_hash(project):
     evidence = run_verify(project, criteria)
     assert evidence.tree == tree_hash(project)
     assert read_evidence(project, evidence.tree) == evidence
+
+
+def test_timeout_stops_processes_the_check_started(project, tmp_path_factory):
+    import subprocess
+    import time
+
+    marker = tmp_path_factory.mktemp("child") / "alive"
+    child = f"import time; time.sleep(3); open(r'{marker}', 'w').write('x')"
+    parent = py(
+        "import subprocess, sys, time; "
+        f"subprocess.Popen([sys.executable, '-c', {child!r}]); time.sleep(30)"
+    )
+    criteria = configure(project, unit=(parent, 1), secrets=NO_SCAN)
+    assert run_verify(project, criteria).results["unit"].status == "blocked"
+    time.sleep(4)
+    assert not marker.exists()
+    assert subprocess.run(["true"], check=False).returncode == 0
+
+
+def test_subdirectory_root_is_rejected(project):
+    from gatejigi.core.git import tree_hash as _tree_hash
+
+    sub = project / "svc"
+    sub.mkdir()
+    (sub / "gatejigi.toml").write_text('[project]\nbase = "HEAD"\n')
+    with pytest.raises(GatejigiError, match="저장소 최상위가 아님"):
+        _tree_hash(sub)

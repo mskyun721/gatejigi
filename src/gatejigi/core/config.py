@@ -1,11 +1,12 @@
 import hashlib
 import json
+import re
 import tomllib
 from dataclasses import dataclass
 from pathlib import Path
 from typing import Literal
 
-from gatejigi.core.git import resolve_rev, show_file
+from gatejigi.core.git import is_remote_ref, resolve_rev, show_file
 from gatejigi.errors import GatejigiError
 from gatejigi.resources import data_root
 
@@ -16,6 +17,7 @@ DEFAULT_TIMEOUT_SEC = 300
 REQUIRED_SLOTS = ("static", "unit")
 SECURITY_CHECKS = ("secrets",)
 BUILTIN_CHECKS = ("conflicts",)
+_CHECK_NAME = re.compile(r"[A-Za-z0-9][A-Za-z0-9_-]*")
 
 
 @dataclass(frozen=True)
@@ -100,6 +102,8 @@ def parse_config(text: str) -> Config:
     for name, body in _table(raw, "checks").items():
         if name in BUILTIN_CHECKS:
             raise GatejigiError(f"{CONFIG_NAME} 의 [checks.{name}] 는 예약된 이름")
+        if not _CHECK_NAME.fullmatch(name):
+            raise GatejigiError(f"{CONFIG_NAME} 의 검사 이름은 영문·숫자·-·_ 만 가능: {name!r}")
         if not isinstance(body, dict):
             raise GatejigiError(f"{CONFIG_NAME} 의 [checks.{name}] 형식이 잘못됨")
         fallback = defaults.get(name, {})
@@ -152,15 +156,23 @@ def load_criteria(root: Path, base: str | None = None) -> Criteria:
     base_rev = resolve_rev(root, base_name)
     base_text = show_file(root, base_rev, CONFIG_NAME) if base_rev else None
 
+    acks: list[str] = []
+    if base is None and base_rev and not is_remote_ref(root, base_name):
+        # The base name itself comes from the working tree; only a remote branch is outside
+        # the reach of the change being judged.
+        acks.append(f"base {base_name} 가 원격 브랜치가 아님: 기준을 스스로 고를 수 있음")
+
     if base_text is not None:
-        acks = ()
+        judged = parse_config(base_text)
         if current is None or current[1] != base_text:
-            acks = (f"판정 기준 파일 변경: 이전 기준으로 판정함 ({CONFIG_NAME})",)
-        return Criteria(parse_config(base_text), "base", base_rev, acks, False)
+            acks.append(f"판정 기준 파일 변경: 이전 기준으로 판정함 ({CONFIG_NAME})")
+        if base is None and current is not None and current[0].base != judged.base:
+            acks.append(f"project.base 변경: {judged.base} → {current[0].base}")
+        return Criteria(judged, "base", base_rev, tuple(acks), False)
     if current is None:
         raise GatejigiError(f"{CONFIG_NAME} 없음: gatejigi setup 을 먼저 실행")
     if base_rev is None:
-        ack = f"base {base_name} 를 찾을 수 없음: 현재 파일로 판정함"
-        return Criteria(current[0], "worktree", None, (ack,), True)
-    ack = f"기준 파일 첫 도입: 현재 파일로 판정함 ({CONFIG_NAME})"
-    return Criteria(current[0], "worktree", base_rev, (ack,), False)
+        acks.append(f"base {base_name} 를 찾을 수 없음: 현재 파일로 판정함")
+        return Criteria(current[0], "worktree", None, tuple(acks), True)
+    acks.append(f"기준 파일 첫 도입: 현재 파일로 판정함 ({CONFIG_NAME})")
+    return Criteria(current[0], "worktree", base_rev, tuple(acks), False)

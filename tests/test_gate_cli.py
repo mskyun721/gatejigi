@@ -100,13 +100,39 @@ def test_pre_commit_warns_and_allows_when_scanner_missing(
 
 
 def test_hook_ci_uses_base_and_branch_from_environment(repo, monkeypatch, capsys):
+    # origin/release holds a stricter config than main, so the outcome shows which base was read.
+    write_config(repo, unit=FAIL)
+    commit(repo)
     run(repo, "update-ref", "refs/remotes/origin/release", "HEAD")
+    write_config(repo, unit=OK)
+    commit(repo)
     (repo / "src.py").write_text("a = 1\n" * 80)
-    monkeypatch.setenv("GITHUB_BASE_REF", "release")
-    monkeypatch.setenv("GITHUB_HEAD_REF", "fix/login")
     monkeypatch.delenv("GITHUB_STEP_SUMMARY", raising=False)
+    monkeypatch.delenv("GITHUB_BASE_REF", raising=False)
+    monkeypatch.setenv("GITHUB_HEAD_REF", "fix/login")
     assert main(["hook", "ci", "--root", str(repo)]) == 1
-    assert "docs/work/fix/login/WORK.md" in capsys.readouterr().out
+    without_base = capsys.readouterr().out
+    assert "[passed] unit" in without_base
+    assert "docs/work/fix/login/WORK.md" in without_base
+
+    monkeypatch.setenv("GITHUB_BASE_REF", "release")
+    assert main(["hook", "ci", "--root", str(repo)]) == 1
+    assert "[failed] unit" in capsys.readouterr().out
+
+
+def test_pre_push_rejects_uncommitted_changes(repo, capsys):
+    (repo / "a.py").write_text("x = 1\n")
+    assert main(["verify", "--root", str(repo)]) == 0
+    capsys.readouterr()
+    assert main(["hook", "pre-push", "--root", str(repo)]) == 1
+    assert "push 대상(HEAD)과 작업 트리가 다름" in capsys.readouterr().out
+    assert main(["gate", "--root", str(repo)]) == 0
+
+
+def test_subdirectory_root_is_one_line_error(repo, capsys):
+    (repo / "svc").mkdir()
+    assert main(["gate", "--root", str(repo / "svc")]) == 1
+    assert "저장소 최상위가 아님" in capsys.readouterr().err
 
 
 def test_hook_ci_fails_when_base_is_missing(repo, monkeypatch, capsys):

@@ -16,6 +16,7 @@ def _run(
         return subprocess.run(  # noqa: S603
             ["git", "-C", str(root), *args],  # noqa: S607
             capture_output=True,
+            stdin=subprocess.DEVNULL,
             env=full_env,
             check=False,
         )
@@ -34,19 +35,56 @@ def git(root: Path, *args: str, env: dict[str, str] | None = None, check: bool =
     return done.stdout.decode("utf-8", "replace").rstrip("\n")
 
 
+def _registered_submodules(root: Path) -> set[str]:
+    done = _run(root, ("config", "-f", ".gitmodules", "--get-regexp", r"\.path$"), None)
+    if done.returncode != 0:
+        return set()
+    lines = done.stdout.decode("utf-8", "replace").splitlines()
+    return {line.split(" ", 1)[1] for line in lines if " " in line}
+
+
+def _reject_nested_repositories(root: Path, env: dict[str, str]) -> None:
+    # A nested repository is stored as one commit id, so edits inside it would be invisible.
+    entries = git(root, "ls-files", "-s", "-z", env=env).split("\0")
+    links = [e.split("\t", 1)[1] for e in entries if e.startswith("160000 ") and "\t" in e]
+    nested = sorted(set(links) - _registered_submodules(root))
+    if nested:
+        raise GatejigiError(
+            f"중첩 git 저장소는 지원하지 않음: {', '.join(nested[:5])} "
+            "(submodule 로 등록하거나 .gitignore 에 추가)"
+        )
+
+
 def _with_snapshot_index(root: Path, work):
     # A throwaway index keeps the user's staging area untouched.
-    git(root, "rev-parse", "--git-dir")
+    require_top_level(root)
     with tempfile.TemporaryDirectory() as tmp:
         env = {"GIT_INDEX_FILE": str(Path(tmp) / "index")}
         if resolve_rev(root, "HEAD"):
             # Seeding from HEAD keeps tracked files tracked. The real index is not copied: its
             # stat cache can report a file rewritten within the same second as unchanged.
             git(root, "read-tree", "HEAD", env=env)
-        git(root, "add", "-A", env=env)
+        done = _run(root, ("add", "-A"), env)
+        if done.returncode != 0:
+            detail = done.stderr.decode("utf-8", "replace")
+            if "does not have a commit checked out" in detail:
+                raise GatejigiError(
+                    "중첩 git 저장소는 지원하지 않음 "
+                    "(커밋이 없는 하위 저장소: submodule 로 등록하거나 .gitignore 에 추가)"
+                )
+            lines = detail.strip().splitlines()
+            raise GatejigiError(f"git add 실패: {lines[-1] if lines else done.returncode}")
         # An exclude pathspec errors out when the directory is gitignored, so drop it afterwards.
         git(root, "rm", "-r", "-q", "--cached", "--ignore-unmatch", "--", STATE_DIR, env=env)
+        _reject_nested_repositories(root, env)
         return work(env)
+
+
+def require_top_level(root: Path) -> None:
+    """Criteria and paths are read relative to the repository top, so root must be the top."""
+    top = git(root, "rev-parse", "--show-toplevel")
+    if Path(top).resolve() != root.resolve():
+        raise GatejigiError(f"저장소 최상위가 아님: {root} (최상위에서 실행)")
 
 
 def tree_hash(root: Path) -> str:
@@ -83,54 +121,60 @@ def show_file(root: Path, rev: str, path: str) -> str | None:
     return done.stdout.decode("utf-8", "replace")
 
 
-def _untracked(root: Path) -> list[str]:
-    out = git(root, "ls-files", "-z", "--others", "--exclude-standard")
-    return [p for p in out.split("\0") if p and not p.startswith(f"{STATE_DIR}/")]
+def head_tree(root: Path) -> str | None:
+    """Tree of the commit a push would send, or None before the first commit."""
+    done = _run(root, ("rev-parse", "--verify", "--quiet", "HEAD^{tree}"), None)
+    value = done.stdout.decode().strip()
+    return value if done.returncode == 0 and value else None
 
 
-def changed_paths(root: Path, since: str | None) -> list[str]:
-    """Paths that differ from since, plus untracked files. Everything when since is None."""
-    if since is None:
-        out = git(root, "ls-files", "-z", "--cached", "--others", "--exclude-standard")
-        tracked = [p for p in out.split("\0") if p and not p.startswith(f"{STATE_DIR}/")]
-        return sorted(set(tracked))
-    out = git(root, "diff", "--name-only", "-z", since, "--")
-    tracked = [p for p in out.split("\0") if p]
-    return sorted(set(tracked) | set(_untracked(root)))
+def _empty_tree(root: Path) -> str:
+    return git(root, "hash-object", "-t", "tree", "--stdin")
 
 
-def _line_count(path: Path) -> int:
-    try:
-        data = path.read_bytes()
-    except OSError:
+def is_remote_ref(root: Path, name: str) -> bool:
+    done = _run(root, ("rev-parse", "--verify", "--quiet", f"refs/remotes/{name}"), None)
+    return done.returncode == 0
+
+
+# Renames stay visible as a delete plus an add, and no attribute or driver can hide lines.
+_DIFF_FLAGS = ("--no-renames", "--no-ext-diff", "--no-textconv", "--text")
+
+
+def changed_paths(root: Path, since: str | None, tree: str | None = None) -> list[str]:
+    """Paths that differ between since and the working-tree snapshot. All files when since is None.
+
+    The snapshot tree is compared, not the real index, so index flags cannot hide a file.
+    """
+    target = tree or tree_hash(root)
+    origin = since or _empty_tree(root)
+    out = git(root, "diff", "--name-only", "-z", *_DIFF_FLAGS, origin, target, "--")
+    return sorted({p for p in out.split("\0") if p})
+
+
+def _blob_lines(root: Path, rev: str, path: str) -> int:
+    done = _run(root, ("cat-file", "blob", f"{rev}:{path}"), None)
+    if done.returncode != 0 or b"\0" in done.stdout[:8000]:
         return 0
-    if b"\0" in data:
-        return 0
-    return len(data.splitlines())
+    return len(done.stdout.splitlines())
 
 
-def changed_lines(root: Path, since: str | None) -> dict[str, int]:
-    """Added plus deleted lines per path. Untracked files count every line, binaries count 0."""
-    if since is None:
-        return {p: _line_count(root / p) for p in changed_paths(root, None)}
+def changed_lines(root: Path, since: str | None, tree: str | None = None) -> dict[str, int]:
+    """Added plus deleted lines per path between since and the working-tree snapshot."""
+    target = tree or tree_hash(root)
+    origin = since or _empty_tree(root)
+    out = git(root, "diff", "--numstat", "-z", *_DIFF_FLAGS, origin, target, "--")
     counts: dict[str, int] = {}
-    out = git(root, "diff", "--numstat", "-z", since, "--")
-    fields = [f for f in out.split("\0") if f]
-    index = 0
-    while index < len(fields):
-        added, deleted, path = (fields[index].split("\t", 2) + ["", ""])[:3]
-        if path:
-            index += 1
+    for field in out.split("\0"):
+        added, deleted, path = (field.split("\t", 2) + ["", ""])[:3]
+        if not path:
+            continue
+        if added.isdigit() and deleted.isdigit():
+            counts[path] = int(added) + int(deleted)
         else:
-            # Renames are reported as "added<TAB>deleted<TAB>" followed by old and new path.
-            path = fields[index + 2] if index + 2 < len(fields) else ""
-            index += 3
-        if path:
-            counts[path] = (int(added) if added.isdigit() else 0) + (
-                int(deleted) if deleted.isdigit() else 0
-            )
-    for path in _untracked(root):
-        counts[path] = _line_count(root / path)
+            # Git calls the file binary. An attribute can say that about plain text, so the
+            # content decides: real binaries count 0, text counts every line on both sides.
+            counts[path] = _blob_lines(root, origin, path) + _blob_lines(root, target, path)
     return dict(sorted(counts.items()))
 
 

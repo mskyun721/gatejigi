@@ -1,4 +1,3 @@
-import hashlib
 import json
 import re
 from dataclasses import dataclass
@@ -14,9 +13,10 @@ from gatejigi.core.config import (
     criteria_paths,
 )
 from gatejigi.core.evidence import Evidence, read_evidence
-from gatejigi.core.git import changed_lines, changed_paths, merge_base, tree_hash
+from gatejigi.core.git import changed_lines, changed_paths, head_tree, merge_base, tree_hash
 from gatejigi.core.workdoc import WorkDoc, parse_workdoc, work_key, workdoc_path
 from gatejigi.errors import GatejigiError
+from gatejigi.resources import data_root
 
 OMIT_WORKDOC_MAX_LINES = 50
 LARGE_CHANGE_LINES = 500
@@ -69,16 +69,41 @@ def _is_logic(path: str) -> bool:
     return not (path.endswith(".md") or path.startswith("docs/"))
 
 
+_PLACEHOLDER = re.compile(r"\\\{\\\{[a-z_]+\\\}\\\}")
+
+
+def _is_shipped(target: Path, source: str) -> bool:
+    """True when target is byte-for-byte a file this package ships, placeholders aside."""
+    base = data_root().resolve()
+    shipped = (base / source).resolve()
+    if base not in shipped.parents or not shipped.is_file():
+        return False
+    try:
+        template = shipped.read_text(encoding="utf-8")
+        actual = target.read_text(encoding="utf-8")
+    except (OSError, UnicodeDecodeError):
+        return False
+    pattern = _PLACEHOLDER.sub("[^\\n]*", re.escape(template))
+    return re.fullmatch(pattern, actual) is not None
+
+
 def _managed_files(root: Path) -> set[str]:
-    """Files setup installed and nobody edited since; they are tool output, not logic."""
+    """Files setup installed and nobody edited since; they are tool output, not logic.
+
+    The lock only names candidates. Each one must equal the shipped file, so a hand-written
+    lock cannot hide other code from the line count.
+    """
     managed = {CONFIG_NAME, LOCK_NAME}
     try:
         files = json.loads((root / LOCK_NAME).read_text(encoding="utf-8"))["files"]
         for dest, entry in files.items():
             target = root / dest
-            if target.is_file() and not target.is_symlink():
-                if hashlib.sha256(target.read_bytes()).hexdigest() == entry["sha256"]:
-                    managed.add(dest)
+            if (
+                target.is_file()
+                and not target.is_symlink()
+                and _is_shipped(target, entry["source"])
+            ):
+                managed.add(dest)
     except (OSError, ValueError, KeyError, TypeError, AttributeError):
         pass
     return managed
@@ -132,7 +157,14 @@ def _read_workdoc(root: Path, key: tuple[str, str] | None) -> tuple[WorkDoc | No
     return doc, []
 
 
-def evaluate(root: Path, criteria: Criteria, *, branch: str | None, ci: bool) -> GateResult:
+def evaluate(
+    root: Path,
+    criteria: Criteria,
+    *,
+    branch: str | None,
+    ci: bool,
+    pushing: bool = False,
+) -> GateResult:
     failures: list[str] = []
     warnings: list[str] = []
     acks: list[str] = list(criteria.acks)
@@ -140,7 +172,13 @@ def evaluate(root: Path, criteria: Criteria, *, branch: str | None, ci: bool) ->
     if criteria.base_missing and ci:
         failures.append("base 를 찾을 수 없음: checkout 의 fetch-depth 확인")
 
-    evidence = read_evidence(root, tree_hash(root))
+    tree = tree_hash(root)
+    if pushing and head_tree(root) != tree:
+        # A push sends HEAD; evidence for uncommitted content says nothing about it.
+        failures.append(
+            "push 대상(HEAD)과 작업 트리가 다름: 커밋하거나 변경을 치운 뒤 gatejigi verify"
+        )
+    evidence = read_evidence(root, tree)
     if evidence is None:
         failures.append("현재 작업 트리의 증거 없음: gatejigi verify 실행")
     else:
@@ -149,8 +187,8 @@ def evaluate(root: Path, criteria: Criteria, *, branch: str | None, ci: bool) ->
         warnings += check_warnings
 
     since = merge_base(root, criteria.base_rev) if criteria.base_rev else None
-    paths = changed_paths(root, since)
-    lines = changed_lines(root, since)
+    paths = changed_paths(root, since, tree)
+    lines = changed_lines(root, since, tree)
     managed = _managed_files(root)
     logic_lines = sum(
         count for path, count in lines.items() if _is_logic(path) and path not in managed

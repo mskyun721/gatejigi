@@ -64,12 +64,12 @@ def test_changed_paths_and_lines_since_commit(project):
     assert g.changed_lines(project, base) == {"a.txt": 2, "new.txt": 3}
 
 
-def test_changed_lines_counts_binary_as_zero(project):
-    commit_ready = project / "seed.txt"
-    commit_ready.write_text("s\n")
+def test_rename_shows_both_old_and_new_path(project):
+    (project / "old.txt").write_text("1\n2\n3\n")
     commit(project)
-    (project / "blob.bin").write_bytes(b"\x00\x01\x02\x00")
-    assert g.changed_lines(project, "HEAD")["blob.bin"] == 0
+    run(project, "mv", "old.txt", "new.txt")
+    assert g.changed_paths(project, "HEAD") == ["new.txt", "old.txt"]
+    assert g.changed_lines(project, "HEAD") == {"new.txt": 3, "old.txt": 3}
 
 
 def test_show_file_returns_none_when_absent(project):
@@ -113,3 +113,13 @@ def test_tracked_file_that_became_ignored_still_counts(project):
     before = g.tree_hash(project)
     (project / "a.txt").write_text("2\n")
     assert g.tree_hash(project) != before
+
+
+def test_real_binary_counts_zero_lines_but_attribute_marked_text_counts(project):
+    (project / "seed.txt").write_text("s\n")
+    commit(project)
+    (project / "blob.bin").write_bytes(b"\x00\x01\n\x02\x00\n")
+    (project / "text.py").write_text("a\nb\nc\n")
+    (project / ".gitattributes").write_text("*.py -diff\n")
+    lines = g.changed_lines(project, "HEAD")
+    assert lines["blob.bin"] == 0 and lines["text.py"] == 3

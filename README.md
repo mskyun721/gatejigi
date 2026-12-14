@@ -45,14 +45,15 @@ gatejigi gate     # 증거로 통과 여부를 판정
 - 검사 명령은 `gatejigi.toml` 의 `[checks.<이름>]` 에 `argv` 배열로 정의한다. `static` 과 `unit` 은 필수 자리이며 비어 있으면 실패한다.
 - 정의한 검사 외에 비밀 스캔(`secrets`)과 충돌 표시 검사(`conflicts`)가 항상 실행된다. 비밀 스캔은 끌 수 없다.
 - 증거는 `.gatejigi/evidence/<작업 트리 해시>.json` 에 남는다. 커밋하지 않은 상태에서도 동작하고, 파일을 고치면 증거가 무효가 되어 다시 `verify` 해야 한다.
-- 판정 기준(`gatejigi.toml`)은 `project.base` revision 에서 읽는다. 같은 변경에서 기준을 고쳐도 이전 기준으로 판정된다.
+- 판정 기준(`gatejigi.toml`)은 `project.base` revision 에서 읽는다. 같은 변경에서 기준을 고쳐도 이전 기준으로 판정된다. `project.base` 는 `origin/main` 같은 원격 브랜치로 둔다.
+- 저장소 최상위에서 실행한다. 중첩된 git 저장소는 submodule 로 등록하거나 `.gitignore` 에 넣는다.
 - `gate` 는 실패 항목과 다시 실행할 명령을 출력한다. "사람 확인 필요" 항목은 실패가 아니며, PR 검토자가 확인할 목록이다.
 - 실행하지 못한 검사는 통과가 아니다. 비밀 스캐너가 없으면 로컬에서는 경고, CI 에서는 실패한다.
 
 | 시점 | 실행되는 것 |
 |---|---|
 | 커밋 전 (`pre-commit`) | 스테이징된 변경의 비밀 스캔 |
-| push 전 (`pre-push`) | `gatejigi gate` |
+| push 전 (`pre-push`) | `gatejigi gate`. 커밋하지 않은 변경이 있으면 실패 |
 | CI | `gatejigi verify` 후 `gatejigi gate` |
 
 ### 작업 문서
