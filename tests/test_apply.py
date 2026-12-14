@@ -34,7 +34,10 @@ def test_apply_creates_files_and_lock(project):
     assert ".gatejigi/" in (project / ".gitignore").read_text().splitlines()
     lock = json.loads((project / "gatejigi.lock").read_text())
     assert lock["gatejigi_version"] == "0.1.0"
-    assert set(lock["files"]) == {".claude/skills/work/SKILL.md"}
+    assert set(lock["files"]) == {
+        ".claude/skills/work/SKILL.md",
+        ".github/workflows/gatejigi.yml",
+    }
     assert lock["gitignore_lines"] == [".gatejigi/"]
 
 

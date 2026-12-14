@@ -25,7 +25,7 @@ gatejigi setup
 | 설정 | `gatejigi.toml` (이미 있으면 건드리지 않음) |
 | 스킬 | 설치된 호스트마다 프로젝트 범위 스킬 위치 |
 | git hook | `.git/hooks/pre-commit`, `.git/hooks/pre-push` |
-| CI workflow | `.github/workflows/gatejigi.yml` (gatejigi 설치 주소가 정해진 배포본에서만) |
+| CI workflow | `.github/workflows/gatejigi.yml` |
 | 무시 목록 | `.gitignore` 에 `.gatejigi/` 한 줄 |
 
 - 내용이 다른 파일이 이미 있으면 덮어쓰지 않고 알려 준다.

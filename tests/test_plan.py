@@ -20,8 +20,8 @@ def test_fresh_git_project_plan(project):
         acts[".agents/skills/work/SKILL.md"].content == acts[".claude/skills/work/SKILL.md"].content
     )
     assert acts[".git/hooks/pre-push"].mode == 0o755 and not acts[".git/hooks/pre-push"].managed
-    assert acts[".github/workflows/gatejigi.yml"].status == "skip"
-    assert "설치 주소" in acts[".github/workflows/gatejigi.yml"].reason
+    assert acts[".github/workflows/gatejigi.yml"].status == "create"
+    assert acts[".github/workflows/gatejigi.yml"].managed
     assert acts[".gitignore"].status == "append" and acts[".gitignore"].content == b".gatejigi/\n"
 
 

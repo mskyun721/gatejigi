@@ -80,24 +80,26 @@ def test_deleted_lock_is_rebuilt_by_setup(project):
     assert main(["uninstall", "--root", str(project), "--yes"]) == 0
 
 
-def test_ci_template_with_unset_install_source_is_not_installed(project, capsys):
-    assert setup(project) == 0
-    assert not (project / ".github/workflows/gatejigi.yml").exists()
-    assert "설치 주소" in capsys.readouterr().out
-
-
-def test_ci_template_is_installed_once_it_has_a_real_source(project, monkeypatch):
+def test_ci_template_with_unset_install_source_is_not_installed(project, capsys, monkeypatch):
     from gatejigi.setup import plan
 
     real = plan._render
 
     def render(source, det):
-        return real(source, det).replace(b"<owner>/<repo>", b"example-org/gatejigi")
+        return real(source, det).replace(b"mskyun721/gatejigi", plan.UNSET_SOURCE)
 
     monkeypatch.setattr(plan, "_render", render)
+    assert setup(project) == 0
+    assert not (project / ".github/workflows/gatejigi.yml").exists()
+    assert "설치 주소" in capsys.readouterr().out
+
+
+def test_ci_template_is_installed_with_the_shipped_source(project):
     actions = {a.dest: a for a in build_plan(detect(project, which=every), hosts=[])}
-    assert actions[".github/workflows/gatejigi.yml"].status == "create"
-    assert actions[".github/workflows/gatejigi.yml"].managed
+    action = actions[".github/workflows/gatejigi.yml"]
+    assert action.status == "create"
+    assert action.managed
+    assert b"<owner>/<repo>" not in action.content
 
 
 def test_uninstall_keeps_an_gatejigi_hook_the_user_extended(project, capsys):
