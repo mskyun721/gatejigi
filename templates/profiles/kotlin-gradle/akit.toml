@@ -1,0 +1,17 @@
+[akit]
+version = "{{akit_version}}"
+profile = "{{profile}}"
+
+[project]
+base = "origin/main"
+
+[checks.static]
+argv = ["./gradlew", "ktlintCheck", "detekt"]
+timeout_sec = 300
+
+[checks.unit]
+argv = ["./gradlew", "test"]
+timeout_sec = 300
+
+[risk]
+paths = ["**/auth/**", "**/security/**", "**/db/migration/**"]

@@ -1,0 +1,118 @@
+import shutil
+import tomllib
+from collections.abc import Callable
+from dataclasses import dataclass
+from pathlib import Path
+from typing import Literal
+
+from akit import __version__
+from akit.hosts import HOSTS, detect_hosts
+from akit.setup.apply import check
+from akit.setup.detect import custom_hooks_path, load_profiles
+from akit.setup.lock import LOCK_NAME, read_lock
+from akit.setup.plan import CONFIG_NAME, HOOK_STAGES
+
+Level = Literal["ok", "warn", "error"]
+ARCHITECTURE_DOC = "ARCHITECTURE.md"
+FALLBACK_PROFILE = "generic"
+
+
+@dataclass(frozen=True)
+class Finding:
+    level: Level
+    check: str
+    message: str
+
+
+def _config(root: Path) -> tuple[list[Finding], dict]:
+    path = root / CONFIG_NAME
+    if not path.is_file():
+        return [Finding("error", "config", f"{CONFIG_NAME} 없음: akit setup 을 실행")], {}
+    try:
+        config = tomllib.loads(path.read_text(encoding="utf-8"))
+    except (tomllib.TOMLDecodeError, UnicodeDecodeError) as exc:
+        return [Finding("error", "config", f"{CONFIG_NAME} 을 읽을 수 없음: {exc}")], {}
+    pinned = config.get("akit", {}).get("version") if isinstance(config.get("akit"), dict) else None
+    if not pinned:
+        return [Finding("error", "config", f"{CONFIG_NAME} 에 [akit].version 없음")], config
+    findings = [Finding("ok", "config", f"{CONFIG_NAME} 읽힘")]
+    if str(pinned) == __version__:
+        findings.append(Finding("ok", "version", f"akit {__version__}"))
+    else:
+        message = f"프로젝트는 {pinned} 로 고정, 설치된 것은 {__version__}"
+        findings.append(Finding("warn", "version", message))
+    return findings, config
+
+
+def _managed_files(root: Path) -> Finding:
+    lock = read_lock(root)
+    if lock is None:
+        return Finding("error", "managed-files", f"{LOCK_NAME} 없음: akit setup 을 실행")
+    drifted = check(root, lock)
+    if drifted:
+        return Finding("warn", "managed-files", "원본과 다름: " + ", ".join(drifted))
+    return Finding("ok", "managed-files", f"{len(lock.files)}개 일치")
+
+
+def _git_hooks(root: Path) -> Finding:
+    git_entry = root / ".git"
+    if not git_entry.exists():
+        return Finding("warn", "git-hooks", "git 저장소 아님: 로컬 hook 없이 CI 만 적용")
+    if not git_entry.is_dir():
+        return Finding("warn", "git-hooks", "worktree 또는 submodule: hook 은 원 저장소에서 확인")
+    hooks_dir = root / (custom_hooks_path(root) or ".git/hooks")
+    missing = []
+    for stage in HOOK_STAGES:
+        hook = hooks_dir / stage
+        text = hook.read_text(encoding="utf-8", errors="replace") if hook.is_file() else ""
+        if f"akit hook {stage}" not in text:
+            missing.append(stage)
+    if missing:
+        where = hooks_dir.relative_to(root) if hooks_dir.is_relative_to(root) else hooks_dir
+        message = f"{where} 에서 akit hook 을 부르지 않음: " + ", ".join(missing)
+        return Finding("warn", "git-hooks", message)
+    return Finding("ok", "git-hooks", ", ".join(HOOK_STAGES))
+
+
+def _hosts(which: Callable[[str], str | None]) -> Finding:
+    found = detect_hosts(which)
+    if not found:
+        return Finding("warn", "hosts", "설치된 호스트 CLI 없음")
+    labels = [name if HOSTS[name].verified else f"{name} (설치 경로 미확인)" for name in found]
+    level: Level = "ok" if all(HOSTS[name].verified for name in found) else "warn"
+    return Finding(level, "hosts", ", ".join(labels))
+
+
+def _tools(config: dict, which: Callable[[str], str | None]) -> Finding:
+    profiles = load_profiles()
+    akit_section = config.get("akit")
+    name = akit_section.get("profile") if isinstance(akit_section, dict) else None
+    profile = profiles.get(name) or profiles[FALLBACK_PROFILE]
+    missing = [tool for tool in profile.tools if not which(tool)]
+    if missing:
+        message = "없음: " + ", ".join(missing) + " (설치 후 다시 실행)"
+        return Finding("warn", "tools", message)
+    return Finding("ok", "tools", ", ".join(profile.tools) or "필요한 도구 없음")
+
+
+def _architecture(root: Path, config: dict) -> Finding:
+    section = config.get("architecture")
+    doc = section.get("doc") if isinstance(section, dict) else None
+    name = str(doc) if doc else ARCHITECTURE_DOC
+    if (root / name).is_file():
+        return Finding("ok", "architecture", name)
+    return Finding("warn", "architecture", f"{name} 없음: 구조 파악 스킬로 초안을 만들 것")
+
+
+def run_doctor(root: Path, *, which: Callable[[str], str | None] = shutil.which) -> list[Finding]:
+    findings, config = _config(root)
+    findings.append(_managed_files(root))
+    findings.append(_git_hooks(root))
+    findings.append(_hosts(which))
+    findings.append(_tools(config, which))
+    findings.append(_architecture(root, config))
+    return findings
+
+
+def render_findings(findings: list[Finding]) -> str:
+    return "\n".join(f"[{f.level}] {f.check}: {f.message}" for f in findings)

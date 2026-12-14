@@ -1,0 +1,8 @@
+priority = 0
+
+[detect]
+files_any = []
+dirs_any = []
+
+[tools]
+required = ["git"]

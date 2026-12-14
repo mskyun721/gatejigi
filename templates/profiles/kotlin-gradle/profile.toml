@@ -1,0 +1,8 @@
+priority = 10
+
+[detect]
+files_any = ["build.gradle.kts", "build.gradle"]
+dirs_any = ["src/main/kotlin"]
+
+[tools]
+required = ["git"]

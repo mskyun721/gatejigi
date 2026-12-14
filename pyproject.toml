@@ -1,0 +1,46 @@
+[project]
+name = "akit"
+description = "Skills and a small CLI that gate planning, verification and security for coding agents"
+readme = "README.md"
+requires-python = ">=3.11"
+license = "MIT"
+dependencies = []
+dynamic = ["version"]
+
+[project.optional-dependencies]
+publish = []
+
+[project.scripts]
+akit = "akit.cli:main"
+
+[build-system]
+requires = ["hatchling"]
+build-backend = "hatchling.build"
+
+[tool.hatch.version]
+path = "src/akit/__init__.py"
+
+[tool.hatch.build.targets.wheel]
+packages = ["src/akit"]
+
+[tool.hatch.build.targets.wheel.force-include]
+"skills" = "akit/_data/skills"
+"agents" = "akit/_data/agents"
+"hooks" = "akit/_data/hooks"
+"templates" = "akit/_data/templates"
+
+[dependency-groups]
+dev = ["pytest", "ruff"]
+
+[tool.pytest.ini_options]
+testpaths = ["tests"]
+
+[tool.ruff]
+line-length = 100
+extend-exclude = ["docs"]
+
+[tool.ruff.lint]
+select = ["E", "F", "I", "B", "UP", "S"]
+
+[tool.ruff.lint.per-file-ignores]
+"tests/*" = ["S101", "S603", "S607", "E731", "E702"]

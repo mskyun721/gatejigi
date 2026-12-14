@@ -1,0 +1,3 @@
+#!/bin/sh
+# managed-by: akit
+exec akit hook pre-commit

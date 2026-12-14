@@ -1,0 +1,85 @@
+from akit.cli import main
+from akit.setup.doctor import run_doctor
+
+
+def every(exe):
+    return f"/bin/{exe}"
+
+
+def none(exe):
+    return None
+
+
+def levels(findings):
+    return {f.check: f.level for f in findings}
+
+
+def by_check(findings):
+    return {f.check: f for f in findings}
+
+
+def setup(project):
+    assert main(["setup", "--root", str(project), "--host", "claude", "--yes"]) == 0
+
+
+def test_fresh_setup_has_no_errors(project):
+    setup(project)
+    lv = levels(run_doctor(project, which=every))
+    assert "error" not in lv.values()
+    assert (lv["config"], lv["version"], lv["managed-files"], lv["git-hooks"]) == ("ok",) * 4
+    assert lv["architecture"] == "warn"
+
+
+def test_exit_code_zero_after_setup(project):
+    setup(project)
+    assert main(["doctor", "--root", str(project)]) == 0
+
+
+def test_unset_project_is_an_error(project, capsys):
+    assert main(["doctor", "--root", str(project)]) == 1
+    assert "[error] config" in capsys.readouterr().out
+
+
+def test_broken_toml_is_reported_not_raised(project):
+    setup(project)
+    (project / "akit.toml").write_text("[akit\n")
+    f = by_check(run_doctor(project, which=every))
+    assert f["config"].level == "error" and "version" not in f
+
+
+def test_version_mismatch_and_drift_are_warnings(project):
+    setup(project)
+    p = project / "akit.toml"
+    p.write_text(p.read_text().replace("0.1.0", "9.9.9"))
+    (project / ".claude/skills/work/SKILL.md").write_text("edited")
+    f = by_check(run_doctor(project, which=every))
+    assert f["version"].level == "warn"
+    assert f["managed-files"].level == "warn" and "SKILL.md" in f["managed-files"].message
+
+
+def test_missing_tools_and_hosts_warn(project):
+    setup(project)
+    f = by_check(run_doctor(project, which=none))
+    assert f["tools"].level == "warn" and "git" in f["tools"].message
+    assert f["hosts"].level == "warn"
+
+
+def test_unverified_host_is_flagged(project):
+    setup(project)
+
+    def which(exe):
+        return "/bin/x" if exe in ("git", "gemini") else None
+
+    assert "미확인" in by_check(run_doctor(project, which=which))["hosts"].message
+
+
+def test_foreign_hook_without_akit_call_warns(project):
+    (project / ".git/hooks/pre-push").write_text("#!/bin/sh\necho mine\n")
+    setup(project)
+    assert levels(run_doctor(project, which=every))["git-hooks"] == "warn"
+
+
+def test_architecture_doc_is_recognized(project):
+    setup(project)
+    (project / "ARCHITECTURE.md").write_text("# 구조\n")
+    assert levels(run_doctor(project, which=every))["architecture"] == "ok"

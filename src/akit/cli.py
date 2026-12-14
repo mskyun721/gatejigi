@@ -1,0 +1,91 @@
+import argparse
+import sys
+from collections.abc import Callable
+from typing import NamedTuple
+
+from akit import __version__
+from akit.errors import AkitError
+from akit.setup.commands import cmd_doctor, cmd_setup, cmd_uninstall
+
+Handler = Callable[[argparse.Namespace], int]
+
+
+class CommandSpec(NamedTuple):
+    name: str
+    summary: str
+    phase: str | None
+    handler: Handler | None
+
+
+def _hook(args: argparse.Namespace) -> int:
+    # Stable entry point called by git hooks and CI; later phases fill in the checks.
+    print(f"akit: {args.stage} 검사 없음 (뼈대 단계)")
+    return 0
+
+
+COMMANDS: dict[str, CommandSpec] = {
+    spec.name: spec
+    for spec in (
+        CommandSpec("setup", "대상 프로젝트에 설정·스킬·hook·CI 를 적용", None, cmd_setup),
+        CommandSpec("doctor", "설치 상태와 부족한 도구를 점검", None, cmd_doctor),
+        CommandSpec("uninstall", "setup 이 쓴 관리 파일을 제거", None, cmd_uninstall),
+        CommandSpec("hook", "git hook 과 CI 가 부르는 진입점", None, _hook),
+        CommandSpec("update", "관리 파일을 새 버전으로 갱신", "P0.5", None),
+        CommandSpec("verify", "검사를 실행하고 증거를 기록", "P0.5", None),
+        CommandSpec("gate", "증거로 통과 여부를 판정", "P0.5", None),
+        CommandSpec("skill", "스킬 점검 (skill vet)", "P2", None),
+        CommandSpec("eval", "스킬 변경 실험과 호스트 스모크", "P3", None),
+        CommandSpec("usage", "토큰·비용 사용량 조회", "P6", None),
+        CommandSpec("report", "주간 지표 보고", "P6", None),
+        CommandSpec("worktrees", "병합된 worktree 정리", "P5", None),
+        CommandSpec("publish", "문서를 외부 위키에 게시", "P7", None),
+        CommandSpec("fetch", "외부 위키 페이지를 받아 옴", "P7", None),
+    )
+}
+
+
+def _build_parser() -> argparse.ArgumentParser:
+    parser = argparse.ArgumentParser(prog="akit", description="기획·검증·보안 gate 를 위한 CLI")
+    parser.add_argument("--version", action="version", version=f"akit {__version__}")
+    sub = parser.add_subparsers(dest="command", metavar="<명령>")
+    for spec in COMMANDS.values():
+        label = spec.summary if spec.handler else f"{spec.summary} (준비 중)"
+        p = sub.add_parser(spec.name, help=label, description=label)
+        if spec.name in ("setup", "doctor", "uninstall"):
+            p.add_argument("--root", default=".", help="대상 프로젝트 경로 (기본: 현재 디렉터리)")
+        if spec.name in ("setup", "uninstall"):
+            p.add_argument("--yes", action="store_true", help="확인 없이 적용")
+        if spec.name == "setup":
+            p.add_argument("--dry-run", action="store_true", help="계획만 출력")
+            p.add_argument("--check", action="store_true", help="관리 파일의 변경 여부만 확인")
+            p.add_argument("--profile", help="프로필 이름 (기본: 자동 탐지)")
+            p.add_argument("--host", action="append", default=[], help="스킬을 설치할 호스트")
+            p.add_argument("--no-ci", action="store_true", help="CI workflow 를 추가하지 않음")
+            p.add_argument("--no-hooks", action="store_true", help="git hook 을 설치하지 않음")
+        if spec.name == "hook":
+            p.add_argument("stage", choices=("pre-commit", "pre-push", "ci"))
+    return parser
+
+
+def main(argv: list[str] | None = None) -> int:
+    parser = _build_parser()
+    args_in = sys.argv[1:] if argv is None else argv
+    if args_in and args_in[0] in COMMANDS and COMMANDS[args_in[0]].handler is None:
+        spec = COMMANDS[args_in[0]]
+        print(f"미구현: {spec.name} ({spec.phase})", file=sys.stderr)
+        return 2
+    try:
+        args = parser.parse_args(args_in)
+    except SystemExit as exc:
+        return int(exc.code or 0)
+    if args.command is None:
+        parser.print_help()
+        return 2
+    try:
+        return COMMANDS[args.command].handler(args)
+    except AkitError as exc:
+        print(f"오류: {exc}", file=sys.stderr)
+        return 1
+    except OSError as exc:
+        print(f"오류: {exc.strerror or exc}: {exc.filename or ''}".rstrip(": "), file=sys.stderr)
+        return 1
