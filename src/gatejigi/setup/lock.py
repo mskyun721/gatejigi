@@ -3,10 +3,10 @@ import json
 from dataclasses import dataclass, field
 from pathlib import Path
 
-from akit.errors import AkitError
-from akit.setup.paths import safe_dest
+from gatejigi.errors import GatejigiError
+from gatejigi.setup.paths import safe_dest
 
-LOCK_NAME = "akit.lock"
+LOCK_NAME = "gatejigi.lock"
 
 
 @dataclass(frozen=True)
@@ -17,7 +17,7 @@ class LockEntry:
 
 @dataclass
 class Lock:
-    akit_version: str
+    gatejigi_version: str
     files: dict[str, LockEntry] = field(default_factory=dict)
     gitignore_lines: list[str] = field(default_factory=list)
 
@@ -33,7 +33,7 @@ def read_lock(root: Path) -> Lock | None:
     try:
         raw = json.loads(path.read_text(encoding="utf-8"))
         return Lock(
-            akit_version=str(raw["akit_version"]),
+            gatejigi_version=str(raw["gatejigi_version"]),
             files={
                 str(dest): LockEntry(str(entry["sha256"]), str(entry["source"]))
                 for dest, entry in raw["files"].items()
@@ -41,12 +41,12 @@ def read_lock(root: Path) -> Lock | None:
             gitignore_lines=[str(line) for line in raw.get("gitignore_lines", [])],
         )
     except (OSError, ValueError, KeyError, TypeError, AttributeError) as exc:
-        raise AkitError(f"{LOCK_NAME} 을 읽을 수 없음: {type(exc).__name__}") from exc
+        raise GatejigiError(f"{LOCK_NAME} 을 읽을 수 없음: {type(exc).__name__}") from exc
 
 
 def _serialize(lock: Lock) -> str:
     data = {
-        "akit_version": lock.akit_version,
+        "gatejigi_version": lock.gatejigi_version,
         "files": {
             dest: {"sha256": entry.sha256, "source": entry.source}
             for dest, entry in sorted(lock.files.items())

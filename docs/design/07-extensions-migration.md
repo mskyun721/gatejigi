@@ -10,22 +10,22 @@ date: 2026-12-13
 
 | 묶음 | 도구 | 처분 |
 |---|---|---|
-| 작업 문서 | `feature_scaffold`, `feature_gate_check`, `feature_list_artifacts`, `feature_archive`, `feature_render_view`, `handoff_validate` | `akit gate` 로 대체 (`01`) |
+| 작업 문서 | `feature_scaffold`, `feature_gate_check`, `feature_list_artifacts`, `feature_archive`, `feature_render_view`, `handoff_validate` | `gatejigi gate` 로 대체 (`01`) |
 | 역할 wrapper | `plan_run`, `backend_run`, `review_run`, `audit_run`, `qa_run`, `release_run`, `investment_run` | 삭제 (투자 기능은 이식하지 않음) |
 | 프로젝트 | `project_init`, `project_list`, `project_register`, `project_unregister`, `project_rebind`, `project_use` | 삭제. 대상은 현재 디렉터리 |
 | 실행 기록 | `run_*`, `runs_list` | 삭제 (`06`) |
-| 관측 | `observe_*`, `otel_*`, `usage_*` | `akit usage` 로 축소 (`06`) |
+| 관측 | `observe_*`, `otel_*`, `usage_*` | `gatejigi usage` 로 축소 (`06`) |
 | 스킬 | `skill_*` | 플러그인 관리 + `skills.lock` (`02`, `05`) |
 | 경험 | `experience_add`, `experience_list` | 삭제 (`04`) |
 | 표준 | `standards_list`, `standards_read` | 삭제. 파일 직접 읽기 |
-| 게시 | `confluence_*`, `notion_sync_feature`, `publish_*` | `akit publish` 로 통합 (`10`) |
+| 게시 | `confluence_*`, `notion_sync_feature`, `publish_*` | `gatejigi publish` 로 통합 (`10`) |
 | SPEC | `spec_*` | 삭제. SPEC 은 일반 markdown 으로 유지 (`10`) |
 | Apidog | `apidog_*` | 삭제 (`03`) |
 | 그래프 | `graph_impact`, `graph_status` | 삭제. graphify 도입 여부는 미결정 (`02` 9절) |
-| 진단 | `doctor`, `hello` | `akit doctor` 하나로 축소 |
+| 진단 | `doctor`, `hello` | `gatejigi doctor` 하나로 축소 |
 
 - 결과: MCP 서버 없음. 핵심은 CLI 명령 7개
-  - `akit setup`, `verify`, `gate`, `skill vet`, `usage`, `report`, `doctor`
+  - `gatejigi setup`, `verify`, `gate`, `skill vet`, `usage`, `report`, `doctor`
   - 그 외 `eval`(변경 실험 `04`, 호스트 스모크 `08`), `worktrees`(병합된 worktree 정리, `02`), `publish`(선택 모듈, `10`)
 - 기존 코드 약 15,000줄(서버) 중 이식 대상: 검증 실행, 위험 교차 검사, hook 명령 파서, 사용량 추출, 게시 변환·API 호출
 
@@ -36,7 +36,7 @@ date: 2026-12-13
 | 투자 리서치 | 제외 (사용자 결정) | investment 역할, 템플릿, `investment_run` 을 이식하지 않음. 기존 저장소에만 남음 |
 | 다이어그램 | 1차 범위 (사용자 결정) | 산출물 문서화에 사용. `drawio-skill`, `api-flow-page` 를 참고해 `diagram` 스킬 작성 (`10` 3절) |
 | 문서 게시, DB 검토 | 1차 범위 (사용자 결정) | `10`, `09` |
-| RAG(임베딩 검색) | 제외 (사용자 결정) | 코드는 이름·심볼 검색과 직접 읽기, 문서는 `akit fetch` 로 받아 직접 읽음. 색인·임베딩 저장소를 두지 않음 |
+| RAG(임베딩 검색) | 제외 (사용자 결정) | 코드는 이름·심볼 검색과 직접 읽기, 문서는 `gatejigi fetch` 로 받아 직접 읽음. 색인·임베딩 저장소를 두지 않음 |
 | 코드 그래프(graphify) | 미결정 | P3 의 비교 실험 결과로 결정 (`02` 9절) |
 
 - 별도 확장 플러그인은 현재 없음. 이후 개발과 무관한 기능이 생기면 핵심에 넣지 않고 별도 플러그인으로 분리
@@ -45,15 +45,15 @@ date: 2026-12-13
 
 | 단계 | 내용 | 완료 기준 |
 |---|---|---|
-| P0 뼈대 | 저장소 구조, 패키징, 모든 명령의 진입점, `akit setup`/`doctor`, 네 호스트 탐지·설치 경로와 지원표 확정, 저장소 CI(workflow 보안 규칙 포함, `05` 8절), README (`11` 9절) | `11` 9절: 깨끗한 환경에서 설치 → `akit setup` → `akit doctor` 성공, 재실행 시 변경 없음, `uninstall` 로 원복 |
-| P0.5 gate | `akit verify`/`gate`, 증거 형식, git hook, guard hook, 비밀 스캔, base 기준 판정(`05` 3절) | 플랫폼 저장소 자신이 그 시점에 정의된 검사(lint, 단위 테스트)로 `akit gate` 를 통과해야 push 가능 |
+| P0 뼈대 | 저장소 구조, 패키징, 모든 명령의 진입점, `gatejigi setup`/`doctor`, 네 호스트 탐지·설치 경로와 지원표 확정, 저장소 CI(workflow 보안 규칙 포함, `05` 8절), README (`11` 9절) | `11` 9절: 깨끗한 환경에서 설치 → `gatejigi setup` → `gatejigi doctor` 성공, 재실행 시 변경 없음, `uninstall` 로 원복 |
+| P0.5 gate | `gatejigi verify`/`gate`, 증거 형식, git hook, guard hook, 비밀 스캔, base 기준 판정(`05` 3절) | 플랫폼 저장소 자신이 그 시점에 정의된 검사(lint, 단위 테스트)로 `gatejigi gate` 를 통과해야 push 가능 |
 | P1 테스트 | 프로필 구조와 `generic`·`kotlin-gradle` 프로필(`12` 4절), `checks/` 템플릿, 기본 대상 프로젝트에 T0~T3 적용, 회귀 증명, 약화 감지, 사람 확인 라벨, 인증·인가 테스트, 정본 점검과 차단 규칙 추가 절차 (`03` 4절) | `03` 11절 |
 | P2 보안 | 스캔 도구 연결, 의존성 점검, `skill vet` 과 점검기 선택, `skills.lock`, `THREAT-MODEL.md`, 증거 등급 | `05` 12절 중 스캔·의존성·`skills.lock`·위협 모델 항목 |
 | P3 평가 | 기존 과제 이식, 보안 행동 케이스, L2 gate, 기준선 | 이식한 과제와 보안 행동 케이스가 실행되고 L2 가 PR 에서 동작 |
 | P4 DB 검토 | DB 검사 4종, `db-review` 스킬, gate 연결 | `09` 7절 |
 | P5 스킬 | `learn-project`·`architect` 스킬(`12`), 라우터, playbook 10개(유형 4, 공통 6), `plan` 스킬과 요구사항-테스트 대응 검사, 일반 스킬 작성(외부 스킬 참고, `02` 5절), subagent 2개, 네 호스트 설치 확인 | 각 playbook 에 평가 케이스와 ablation 결과, `04` 5절 케이스 통과, `08` 8절 |
-| P6 관측 | 사용량 hook, `akit usage`, `akit report` | `06` 6절, `04` 의 주간 지표 출력 |
-| P7 문서화 | `diagram` 스킬과 문법 검사, `akit publish`, 기존 변환 코드 이식 | `10` 8절 |
+| P6 관측 | 사용량 hook, `gatejigi usage`, `gatejigi report` | `06` 6절, `04` 의 주간 지표 출력 |
+| P7 문서화 | `diagram` 스킬과 문법 검사, `gatejigi publish`, 기존 변환 코드 이식 | `10` 8절 |
 
 - 단계 완료 기준은 그 단계까지 만든 산출물로만 판정. 기능별 문서의 성공 기준 중 뒤 단계 산출물이 필요한 항목은 위 표의 해당 단계에서 충족
 - 순서 근거
@@ -81,8 +81,8 @@ date: 2026-12-13
 | 필수 보안 검사가 작업을 느리게 함 | 변경 경로에 해당하는 검사만 실행, 전체 스캔은 주간 |
 | 평가 비용 증가 | PR 은 태그 부분 집합, 전체는 주간, 비용 상한 |
 | 외부 스킬·플러그인 변경으로 동작이 달라짐 | 버전·커밋 고정, 갱신 시 L2 평가 |
-| 호스트 기능(내장 평가, hook 입력 형식) 변경 | 호스트 의존 지점을 `akit` 의 얇은 어댑터 한 곳에 모음 |
-| 호스트별 기능 차이 | 강제력은 `akit`·git hook·CI 에 두고, hook·평가·관측 차이는 `08` 지원표로 명시 |
+| 호스트 기능(내장 평가, hook 입력 형식) 변경 | 호스트 의존 지점을 `gatejigi` 의 얇은 어댑터 한 곳에 모음 |
+| 호스트별 기능 차이 | 강제력은 `gatejigi`·git hook·CI 에 두고, hook·평가·관측 차이는 `08` 지원표로 명시 |
 | 스킬을 읽지 못하는 호스트 존재 | `AGENTS.md` 에 playbook 경로를 적어 직접 읽게 하는 대체 경로 |
 | 스킬·검사가 첫 프로필(Kotlin)에 치우침 | 핵심에 언어 이름 금지를 CI 로 검사, 두 번째 언어 fixture 로 평가 (`12` 9절) |
 | Kotlin 변이 테스트의 무료 도구 한계 | T4 를 참고 지표로만 두고 gate 에서 제외 |

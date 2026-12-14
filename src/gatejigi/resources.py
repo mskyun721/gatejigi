@@ -1,6 +1,6 @@
 from pathlib import Path
 
-from akit.errors import AkitError
+from gatejigi.errors import GatejigiError
 
 _SOURCES = ("skills", "agents", "hooks", "templates")
 
@@ -11,7 +11,7 @@ def data_root() -> Path:
     for candidate in (here.parent / "_data", here.parents[2]):
         if all((candidate / name).is_dir() for name in _SOURCES):
             return candidate
-    raise AkitError("패키지 데이터를 찾을 수 없음")
+    raise GatejigiError("패키지 데이터를 찾을 수 없음")
 
 
 def iter_files(rel: str) -> list[tuple[str, Path]]:

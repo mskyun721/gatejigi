@@ -49,7 +49,7 @@ date: 2026-12-13
   - 다이어그램 아래에 근거 파일 경로를 한 줄로 기록
   - 한 그림에 한 가지 질문. 요소가 많으면 나눔
   - 호출 조건: 문서화 요청, SPEC·DB 카탈로그 갱신, 사용자가 그림을 요청할 때. 모든 작업에 강제하지 않음
-- 검사 (`akit verify` 의 문서 검사)
+- 검사 (`gatejigi verify` 의 문서 검사)
   - mermaid 블록 문법 검사, `.drawio` 파일 형식 검사
   - 문서가 참조하는 그림 파일의 존재 확인
   - 그림 내용이 코드와 맞는지는 기계가 판정하지 못함. PR 리뷰에서 확인
@@ -60,17 +60,17 @@ date: 2026-12-13
 
 ## 4. 명령
 
-- `akit publish <경로> --to <confluence|notion> [--dry-run]`
+- `gatejigi publish <경로> --to <confluence|notion> [--dry-run]`
   - `--dry-run`: 변환 결과와 대상 페이지(신규 또는 갱신)만 출력
   - 실제 게시는 외부 변경이므로 매번 사용자 확인 후 실행. 에이전트가 확인 없이 실행하지 않음
-- 페이지 대응: `.akit/publish-map.json` 에 문서 경로와 페이지 ID 기록 (git ignore)
-- `akit fetch <주소>`: Confluence·Notion 페이지를 markdown 으로 받아 옴. PO 기획서를 구현 계획의 입력으로 읽는 용도 (`02` 3절). 읽기 전용, 받아 온 본문은 git ignore 위치에 저장
+- 페이지 대응: `.gatejigi/publish-map.json` 에 문서 경로와 페이지 ID 기록 (git ignore)
+- `gatejigi fetch <주소>`: Confluence·Notion 페이지를 markdown 으로 받아 옴. PO 기획서를 구현 계획의 입력으로 읽는 용도 (`02` 3절). 읽기 전용, 받아 온 본문은 git ignore 위치에 저장
 - 갱신 충돌: 게시 이후 페이지가 사람 손으로 바뀌었으면 덮어쓰지 않고 중단, 차이를 보고
 - 첨부: 문서가 참조하는 이미지와 `.drawio` 파일은 함께 올림. 다이어그램 처리는 3절
 
 ## 5. 설정과 비밀
 
-- 게시 위치(공간, 상위 페이지, 데이터베이스)는 `.akit/local.toml` 에 기록하며 git ignore
+- 게시 위치(공간, 상위 페이지, 데이터베이스)는 `.gatejigi/local.toml` 에 기록하며 git ignore
   - 추적 파일에 사내 주소·공간 이름이 남지 않게 하기 위함
 - 인증 토큰은 환경 변수 또는 OS 키링. 파일 저장 금지, 로그·보고에 출력 금지
 - 게시 전 검사
@@ -79,7 +79,7 @@ date: 2026-12-13
 
 ## 6. 구성
 
-- `akit` 의 선택 모듈로 제공 (`akit[publish]`). 설치하지 않으면 핵심 기능에 영향 없음
+- `gatejigi` 의 선택 모듈로 제공 (`gatejigi[publish]`). 설치하지 않으면 핵심 기능에 영향 없음
 - 이식 대상: 기존 `confluence.py`, `notion.py`, `markdown_blocks.py`, `notion_blocks.py` 의 변환·API 호출 부분
 - 이식하지 않는 것: 기능 문서 묶음 단위 동기화, 문서 상태(`status`) 기반 게시 조건
 - 호스트 무관: CLI 이므로 네 호스트에서 동일하게 사용
@@ -88,13 +88,13 @@ date: 2026-12-13
 
 | 기존 | 처분 |
 |---|---|
-| `confluence_create_page`, `confluence_update_page`, `confluence_attach_file`, `confluence_sync_feature`, `notion_sync_feature`, `publish_feature`, `publish_spec` | `akit publish` 로 통합 |
-| `confluence_fetch_page` | `akit fetch` 로 유지 |
+| `confluence_create_page`, `confluence_update_page`, `confluence_attach_file`, `confluence_sync_feature`, `notion_sync_feature`, `publish_feature`, `publish_spec` | `gatejigi publish` 로 통합 |
+| `confluence_fetch_page` | `gatejigi fetch` 로 유지 |
 | `confluence_list_space` | 삭제. 필요 시 `--dry-run` 이 대상 페이지 상태를 보여 줌 |
 | `spec_new`, `spec_bootstrap`, `spec_list`, `spec_index`, `spec_history_add` | 삭제. SPEC 은 일반 markdown 으로 직접 작성·수정 |
 | `feature_render_view`, `feature_view.py`, `flow_svg.py` | 삭제 |
 | `drawio-skill`, `api-flow-page` | `diagram` 스킬로 다시 작성 (3절) |
-| `.agent-projects.json` 의 프로젝트별 게시 설정 | `.akit/local.toml` 로 이동 |
+| `.agent-projects.json` 의 프로젝트별 게시 설정 | `.gatejigi/local.toml` 로 이동 |
 
 ## 8. 성공 기준
 

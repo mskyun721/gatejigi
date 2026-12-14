@@ -63,25 +63,25 @@ base: origin/main    # 비교 기준 revision
 
 ## 3. 증거 `evidence`
 
-- 위치: 대상 프로젝트 `.akit/evidence/<tree-hash>.json` (git ignore, CI 는 artifact 로 보관)
+- 위치: 대상 프로젝트 `.gatejigi/evidence/<tree-hash>.json` (git ignore, CI 는 artifact 로 보관)
 - 키는 커밋이 아니라 내용 해시: 추적 파일과 미추적 파일을 포함한 작업 트리의 git tree 해시
   - 커밋하지 않은 상태에서도 검증·gate 가능 (커밋은 사용자 요청 시에만 하므로)
   - 커밋을 나누거나 합쳐도 내용이 같으면 증거 유효
-- 생성 주체: `akit verify` 만 생성. 에이전트·사람이 직접 쓰지 않음
+- 생성 주체: `gatejigi verify` 만 생성. 에이전트·사람이 직접 쓰지 않음
 - 항목: 검사 ID, 명령 해시, tree 해시, 상태, 소요 시간, 요약 수치(테스트 수, 발견 건수)
 - 상태: `passed` / `failed` / `flaky` / `not_run` / `blocked`
   - Docker·DB 부재, 도구 미설치, 대상 언어 미지원, 시간 초과로 못 돌린 검사는 `blocked`, 통과로 취급하지 않음
   - 보안 검사의 `blocked` 는 CI 에서 실패 (`05` 2절)
   - 재시도로 통과한 검사는 `flaky`. 격리 목록(`03` 7절)에 없으면 gate 에서 실패로 취급
 - 원문 출력 미저장. 실패 시 로그 경로만 기록
-- 실행 이력: `akit verify` 실행마다 `.akit/runs.jsonl` 에 한 줄 추가 (시각, 작업 키, tree 해시, 검사별 상태). `04` 의 실사용 지표 원천
+- 실행 이력: `gatejigi verify` 실행마다 `.gatejigi/runs.jsonl` 에 한 줄 추가 (시각, 작업 키, tree 해시, 검사별 상태). `04` 의 실사용 지표 원천
 - 로컬 증거는 위조 가능하므로 빠른 피드백 용도. 최종 판정은 CI 재실행 결과
 
-## 4. gate `akit gate`
+## 4. gate `gatejigi gate`
 
 - 입력: 현재 작업 트리의 증거, `WORK.md` 의 `risk`, base 대비 변경 경로
 - 판정 기준(위험 경로, DB 경로, 검사 정의, 격리 목록, 스캐너 기준선·예외, `THREAT-MODEL.md`, `CODEOWNERS`)은 base revision 에서 읽음. 같은 변경이 자기 기준을 낮추지 못하게 함 (`05` 3절)
-- 필수 검사 결정. 아래 검사 이름은 도구가 아니라 검사 자리이며, 자리에 넣을 명령은 프로젝트의 `akit.toml` 이 정함 (`12` 4절)
+- 필수 검사 결정. 아래 검사 이름은 도구가 아니라 검사 자리이며, 자리에 넣을 명령은 프로젝트의 `gatejigi.toml` 이 정함 (`12` 4절)
 
 | 조건 | 필수 검사 |
 |---|---|
@@ -93,7 +93,7 @@ base: origin/main    # 비교 기준 revision
 | 스킬·hook·subagent 파일 변경 | 스킬 점검, `skills.lock` 해시 일치 |
 | 판정 기준 파일 변경 | 이전 기준으로 판정, 사람 확인 필요 |
 | 구조 변화 (새 최상위 폴더·모듈, 새 계층 간 의존, 새 프레임워크·라이브러리) | 사람 확인 필요 (`12` 6절) |
-| DB 경로 변경 (`akit.toml` 의 `db.paths`) | 마이그레이션 적용·안전성, 실행 계획, 응답 시간, DB 검토 절 (`09`) |
+| DB 경로 변경 (`gatejigi.toml` 의 `db.paths`) | 마이그레이션 적용·안전성, 실행 계획, 응답 시간, DB 검토 절 (`09`) |
 | `type: feat` | 기획 절의 필수 항목 존재, 요구사항 번호마다 대응 테스트 존재. `수동 확인` 항목은 사람 확인 필요 |
 | `type: fix` | 회귀 증명 (`03` 5절) |
 | `type: refactor` | 변경 전 통과하던 테스트의 재통과, API 계약 diff 없음 |
@@ -102,7 +102,7 @@ base: origin/main    # 비교 기준 revision
 | 테스트 약화 신호 (`03` 6절) | 사람 확인 필요 |
 | 회귀 증명이 `blocked` | 사람 확인 필요 |
 
-- 위험 교차 검사: `risk: low` 선언인데 위험 경로(인증, 권한, 결제, 마이그레이션 등 `akit.toml` 의 `risk.paths`) 변경 시 실패. 기존 플랫폼의 규칙 계승
+- 위험 교차 검사: `risk: low` 선언인데 위험 경로(인증, 권한, 결제, 마이그레이션 등 `gatejigi.toml` 의 `risk.paths`) 변경 시 실패. 기존 플랫폼의 규칙 계승
 - 유형 교차 검사: 선언한 유형과 실제 diff 가 어긋나면 실패
 
 | 선언 | 어긋나는 diff |
@@ -127,13 +127,13 @@ base: origin/main    # 비교 기준 revision
 
 | 지점 | 방식 | 성격 |
 |---|---|---|
-| git hook | pre-commit 에서 비밀 스캔, pre-push 에서 `akit gate`. 네 호스트와 사람 터미널에 동일 적용 | 로컬 1차 강제 |
-| 호스트 guard hook | push·PR 직전 `akit gate` 실행과 사용자 확인. 지원 호스트에만 (`08` 5절) | 더 이른 피드백 |
-| CI | 같은 `akit verify` + `akit gate` 를 필수 status check 로 실행 | 최종 강제 |
+| git hook | pre-commit 에서 비밀 스캔, pre-push 에서 `gatejigi gate`. 네 호스트와 사람 터미널에 동일 적용 | 로컬 1차 강제 |
+| 호스트 guard hook | push·PR 직전 `gatejigi gate` 실행과 사용자 확인. 지원 호스트에만 (`08` 5절) | 더 이른 피드백 |
+| CI | 같은 `gatejigi verify` + `gatejigi gate` 를 필수 status check 로 실행 | 최종 강제 |
 
 - push·PR 은 gate 통과와 별개로 사용자 확인을 거침. guard hook 이 없는 호스트는 그 호스트의 승인 모드에 의존
 
-## 6. 대상 프로젝트 설정 `akit.toml`
+## 6. 대상 프로젝트 설정 `gatejigi.toml`
 
 ```toml
 [project]
@@ -160,7 +160,7 @@ paths = ["**/auth/**", "**/security/**", "**/db/migration/**"]
 | light / work-v1 / full 계약 | `WORK.md` 하나로 통합 |
 | PRD, TASK, API-SPEC, DECISIONS, TEST-PLAN, PR-BODY, RELEASE-NOTE, DEPLOY-CHECKLIST | 별도 문서는 삭제. 기획 내용(요구사항, 흐름, API 계약, 작업 분할)은 `WORK.md` 기획 절로 유지. API 계약의 원본은 OpenAPI 파일 |
 | REVIEW, SECURITY-AUDIT, DB-REVIEW 문서와 `status` 승격 | 증거 항목과 `WORK.md` 의 조건부 절로 대체 |
-| `feature_scaffold`, `feature_gate_check`, `handoff_validate`, `feature_archive` | `akit gate` 로 대체 |
+| `feature_scaffold`, `feature_gate_check`, `handoff_validate`, `feature_archive` | `gatejigi gate` 로 대체 |
 | 위험 교차 검사, 검증 프로필(argv, timeout) | 계승 |
 | PR 로직 500라인 제한 | gate 의 경고 항목으로 계승 (실패 아님) |
 | 검증 프로필 승인 절차 | 삭제 |

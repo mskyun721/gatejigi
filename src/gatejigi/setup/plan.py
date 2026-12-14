@@ -3,19 +3,19 @@ from dataclasses import dataclass
 from pathlib import Path
 from typing import Literal
 
-from akit import __version__
-from akit.hosts import HOSTS
-from akit.resources import data_root, iter_files
-from akit.setup.detect import Detection
+from gatejigi import __version__
+from gatejigi.hosts import HOSTS
+from gatejigi.resources import data_root, iter_files
+from gatejigi.setup.detect import Detection
 
 Status = Literal["create", "unchanged", "conflict", "append", "skip"]
 
-CONFIG_NAME = "akit.toml"
+CONFIG_NAME = "gatejigi.toml"
 IGNORE_FILE = ".gitignore"
-IGNORE_LINE = ".akit/"
+IGNORE_LINE = ".gatejigi/"
 HOOK_STAGES = ("pre-commit", "pre-push")
 UNSET_SOURCE = b"<owner>/<repo>"
-_CI_DEST = {"github-actions": ".github/workflows/akit.yml"}
+_CI_DEST = {"github-actions": ".github/workflows/gatejigi.yml"}
 
 
 @dataclass(frozen=True)
@@ -24,14 +24,14 @@ class Action:
     status: Status
     content: bytes = b""
     source: str | None = None  # path relative to data_root()
-    managed: bool = False  # recorded in akit.lock
+    managed: bool = False  # recorded in gatejigi.lock
     mode: int = 0o644
     reason: str = ""
 
 
 def _render(source: str, det: Detection) -> bytes:
     text = (data_root() / source).read_text(encoding="utf-8")
-    text = text.replace("{{akit_version}}", __version__).replace("{{profile}}", det.profile)
+    text = text.replace("{{gatejigi_version}}", __version__).replace("{{profile}}", det.profile)
     return text.encode("utf-8")
 
 
@@ -84,11 +84,11 @@ def build_plan(
                 root, dest, (data_root() / source).read_bytes(), source, managed=False, mode=0o755
             )
             if action.status == "conflict":
-                hint = f"기존 hook 있음: 끝에 'akit hook {stage}' 를 직접 추가"
+                hint = f"기존 hook 있음: 끝에 'gatejigi hook {stage}' 를 직접 추가"
                 action = Action(dest, "conflict", action.content, source, False, 0o755, hint)
             actions.append(action)
 
-    ci_dest = _CI_DEST.get(det.ci or "", ".github/workflows/akit.yml")
+    ci_dest = _CI_DEST.get(det.ci or "", ".github/workflows/gatejigi.yml")
     if no_ci:
         actions.append(Action(ci_dest, "skip", reason="--no-ci"))
     elif det.ci not in _CI_DEST:
@@ -97,8 +97,8 @@ def build_plan(
         source = f"templates/ci/{det.ci}.yml"
         content = _render(source, det)
         if UNSET_SOURCE in content:
-            # A workflow that cannot install akit would fail every run in the target project.
-            reason = "akit 설치 주소가 정해지지 않음: 저장소 공개 후 제공"
+            # A workflow that cannot install gatejigi would fail every run in the target project.
+            reason = "gatejigi 설치 주소가 정해지지 않음: 저장소 공개 후 제공"
             actions.append(Action(ci_dest, "skip", source=source, reason=reason))
         else:
             actions.append(_file_action(root, ci_dest, content, source, managed=True))

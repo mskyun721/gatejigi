@@ -1,5 +1,5 @@
-[akit]
-version = "{{akit_version}}"
+[gatejigi]
+version = "{{gatejigi_version}}"
 profile = "{{profile}}"
 
 [project]

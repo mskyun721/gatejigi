@@ -13,7 +13,7 @@ date: 2026-12-13
   - 단위 테스트는 외부 의존성을 모두 mock
   - API 계약과 구조 규칙은 사람이 확인
 - AI 가 쓴 테스트는 단언이 약해도 커버리지를 채우기 쉬움
-- 신규: 검사를 단계로 나누고, 각 단계를 `akit verify` 가 실행해 증거로 남김
+- 신규: 검사를 단계로 나누고, 각 단계를 `gatejigi verify` 가 실행해 증거로 남김
 - 이 문서의 방법론(배치 기준, 회귀 증명, 약화 감지, flaky 처리)은 언어 공통. 표에 적힌 Kotlin 도구는 첫 프로필 `kotlin-gradle` 의 내용이며 다른 스택은 `12` 4절의 검사 자리에 맞는 도구를 넣음
 
 ## 2. 방법론
@@ -97,7 +97,7 @@ date: 2026-12-13
 
 ## 5. 회귀 증명 (bug-fix)
 
-- 명령: `akit verify --prove-regression`
+- 명령: `gatejigi verify --prove-regression`
 - 대상 테스트는 식별자를 받지 않고 base 대비 diff 에서 새로 추가되거나 바뀐 테스트 함수를 자동 추출. CI 도 같은 방식으로 재실행
 - 동작
   - base revision 을 임시 worktree 로 체크아웃하고 추출한 테스트만 얹어 실행 → 하나 이상 실패해야 함
@@ -112,14 +112,14 @@ date: 2026-12-13
   - `@Disabled`, `@Ignore` 추가
   - 단언 수 감소 (테스트 파일 단위)
   - 커버리지·lint 임계값 하향, 검사 제외 경로 추가
-  - `akit.toml` 의 검사 삭제·timeout 축소
+  - `gatejigi.toml` 의 검사 삭제·timeout 축소
 - 확인 방법: gate 가 사람 확인 필요 항목으로 출력하고 지정 검토자의 PR 승인으로만 해소 (`01` 4절). `WORK.md` 의 사유는 검토 자료일 뿐 통과 근거가 아님
 - 목적: 에이전트가 테스트를 고쳐 gate 를 통과하는 경로 차단
 
 ## 7. flaky 처리
 
 - 재시도로 통과한 테스트는 `passed` 가 아니라 `flaky` 로 기록. 격리 목록에 없는 `flaky` 는 gate 에서 실패
-- 격리 목록 파일(`akit.toml` 의 `quarantine`)에 올린 테스트만 gate 에서 제외, 목록 추가는 diff 로 드러남
+- 격리 목록 파일(`gatejigi.toml` 의 `quarantine`)에 올린 테스트만 gate 에서 제외, 목록 추가는 diff 로 드러남
 - 격리 항목에는 사유와 날짜 필수
 
 ## 8. 실제 동작 검증 스킬
@@ -133,7 +133,7 @@ date: 2026-12-13
 
 - Gradle convention plugin 예시: 구조 테스트, Kotest, 변경분 커버리지 설정
 - CI workflow 예시: T0~T3 job, Testcontainers 사용, 증거 artifact 업로드
-- `akit setup` 이 대상 프로젝트에 맞는 `akit.toml` 초안을 제안. 파일 쓰기는 사용자 확인 후
+- `gatejigi setup` 이 대상 프로젝트에 맞는 `gatejigi.toml` 초안을 제안. 파일 쓰기는 사용자 확인 후
 
 ## 10. 기존 기능 처분
 
@@ -143,7 +143,7 @@ date: 2026-12-13
 | qa 역할, `TEST-PLAN.md`, `BUG-*.md` | 삭제. 완료 조건별 검증은 `WORK.md` 와 증거 |
 | `qa_run` wrapper | 삭제 |
 | Apidog 연동 도구 3개 | 삭제. OpenAPI 파일과 Schemathesis 로 대체 |
-| 검증 프로필(`verify_profiles`) | `akit.toml` 의 `checks` 로 계승 |
+| 검증 프로필(`verify_profiles`) | `gatejigi.toml` 의 `checks` 로 계승 |
 | 검증 재시도 예산 | 7절로 대체 |
 
 ## 11. 성공 기준

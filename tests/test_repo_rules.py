@@ -5,9 +5,9 @@ import pathlib
 import re
 import subprocess
 
-from akit import __version__
-from akit.cli import COMMANDS
-from akit.hosts import HOSTS
+from gatejigi import __version__
+from gatejigi.cli import COMMANDS
+from gatejigi.hosts import HOSTS
 
 ROOT = pathlib.Path(__file__).parents[1]
 
@@ -42,7 +42,7 @@ def test_no_absolute_home_paths():
 
 def test_host_names_only_inside_hosts_package():
     names = re.compile(r"\b(" + "|".join(HOSTS) + r")\b", re.I)
-    files = [p for p in (ROOT / "src/akit").rglob("*.py") if "hosts" not in p.parts]
+    files = [p for p in (ROOT / "src/gatejigi").rglob("*.py") if "hosts" not in p.parts]
     assert rel(p for p in files if names.search(text_of(p))) == []
 
 
@@ -53,7 +53,7 @@ STACK_WORDS = (
 
 def test_core_and_skills_are_stack_neutral():
     pat = re.compile(STACK_WORDS, re.I)
-    files = list((ROOT / "src/akit").rglob("*.py")) + list((ROOT / "skills").rglob("*.md"))
+    files = list((ROOT / "src/gatejigi").rglob("*.py")) + list((ROOT / "skills").rglob("*.md"))
     assert rel(p for p in files if pat.search(text_of(p))) == []
 
 
@@ -80,7 +80,7 @@ def test_plugin_version_matches_package():
 
 
 def test_readme_command_table_matches_cli():
-    rows = re.findall(r"^\| `akit ([a-z-]+)", (ROOT / "README.md").read_text(), re.M)
+    rows = re.findall(r"^\| `gatejigi ([a-z-]+)", (ROOT / "README.md").read_text(), re.M)
     assert sorted(rows) == sorted(COMMANDS)
 
 
@@ -115,8 +115,8 @@ def test_workflows_declare_permissions_and_avoid_risky_triggers():
 
 
 def test_core_does_not_import_outer_packages():
-    pat = re.compile(r"^\s*(from|import)\s+akit\.(checks|security|publish|setup)\b", re.M)
-    files = (ROOT / "src/akit/core").rglob("*.py")
+    pat = re.compile(r"^\s*(from|import)\s+gatejigi\.(checks|security|publish|setup)\b", re.M)
+    files = (ROOT / "src/gatejigi/core").rglob("*.py")
     assert rel(p for p in files if pat.search(text_of(p))) == []
 
 

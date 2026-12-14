@@ -1,5 +1,5 @@
 import sys
 
-from akit.cli import main
+from gatejigi.cli import main
 
 sys.exit(main())

@@ -16,7 +16,7 @@ date: 2026-12-12
 
 | 층 | 내용 | 호스트 의존 |
 |---|---|---|
-| 강제 층 | `akit` CLI, `akit.toml`, git hook, CI | 없음. 네 호스트 동일 |
+| 강제 층 | `gatejigi` CLI, `gatejigi.toml`, git hook, CI | 없음. 네 호스트 동일 |
 | 지침 층 | `skills/` 의 `SKILL.md`, 대상 프로젝트의 `AGENTS.md` | 없음. 같은 파일을 호스트별 위치에 설치 |
 | 편의 층 | guard hook, subagent 정의, 내장 평가, 사용량 자동 기록 | 있음. 호스트가 지원하는 만큼만 |
 
@@ -30,19 +30,19 @@ date: 2026-12-12
 | 지점 | 방식 | 적용 호스트 |
 |---|---|---|
 | pre-commit | 비밀 스캔 | 전부 |
-| pre-push | `akit gate` | 전부 |
-| CI | `akit verify` + `akit gate`, 사람 확인 라벨 | 전부 |
+| pre-push | `gatejigi gate` | 전부 |
+| CI | `gatejigi verify` + `gatejigi gate`, 사람 확인 라벨 | 전부 |
 | 호스트 guard hook | push 전 gate, 비밀 파일 접근 거부, 위험 명령 확인 | 지원 호스트만 |
 
-- `akit setup` 이 git hook 설치를 제안, 설치는 사용자 확인 후
+- `gatejigi setup` 이 git hook 설치를 제안, 설치는 사용자 확인 후
 - git hook 은 `--no-verify` 로 우회 가능하므로 최종 강제는 CI
 
 ## 4. 지침 층: 설치 방식
 
 - 원본은 `skills/` 하나. 호스트별 변환·생성 없음
-- `akit setup` 이 설치된 호스트를 탐지해 한 번에 설치 (`11` 4절). 특정 호스트만 지정하려면 `--host <claude|codex|gemini|copilot>`
+- `gatejigi setup` 이 설치된 호스트를 탐지해 한 번에 설치 (`11` 4절). 특정 호스트만 지정하려면 `--host <claude|codex|gemini|copilot>`
   - 같은 `SKILL.md` 폴더를 해당 호스트의 스킬 위치에 복사
-  - 설치한 파일의 해시를 `akit.lock` 에 기록, `akit setup --check` 가 원본과 불일치를 보고
+  - 설치한 파일의 해시를 `gatejigi.lock` 에 기록, `gatejigi setup --check` 가 원본과 불일치를 보고
 - Claude Code 는 플러그인으로도 설치 가능 (같은 `skills/` 를 가리킴)
 - 스킬 본문 작성 규칙
   - 특정 호스트의 도구 이름을 쓰지 않고 행동으로 기술 ("별도 실행으로 분리해 확인", "파일 검색")
@@ -65,7 +65,7 @@ date: 2026-12-12
 | 사용량 자동 기록 | 지원 | 세션 기록에서 추출 | 미지원 | 미지원 |
 
 - "지원", "미지원"은 기존 플랫폼의 호스트 메모와 현재 설치된 CLI 에서 확인한 것
-- 스킬 행의 확인 기록 (2026-12-13, 임시 저장소에 `akit setup` 후 각 CLI 로 확인)
+- 스킬 행의 확인 기록 (2026-12-13, 임시 저장소에 `gatejigi setup` 후 각 CLI 로 확인)
   - Codex 0.171.0: `codex debug prompt-input` 출력에 프로젝트의 `.agents/skills` 와 `work` 스킬 설명이 포함됨
   - Copilot CLI 1.0.102: `copilot skill list` 가 `work` 를 Project skills 로 표시. 도움말에 따르면 프로젝트의 `.github/skills`, `.agents/skills`, `.claude/skills` 를 모두 읽음
   - Gemini CLI 0.70.0: 확인하지 못함. 신뢰하지 않은 폴더에서는 프로젝트 스킬을 읽지 않아 `gemini skills list` 에 나타나지 않음. 폴더 신뢰 설정은 사용자 설정이라 바꾸지 않음
@@ -78,10 +78,10 @@ date: 2026-12-12
 
 - 평가 (`04`)
   - 스킬·지침의 효과 측정(L1, L2)은 Claude Code 의 내장 평가로 수행
-  - 다른 호스트는 주간 스모크: 기본 과제 몇 개를 각 CLI 의 비대화 실행으로 돌리고 코드 채점만 적용 (`akit eval --host`, 기존 `evals/auto.py` 의 실행 부분 이식)
+  - 다른 호스트는 주간 스모크: 기본 과제 몇 개를 각 CLI 의 비대화 실행으로 돌리고 코드 채점만 적용 (`gatejigi eval --host`, 기존 `evals/auto.py` 의 실행 부분 이식)
   - 스모크 결과로 호스트·모델 우열을 단정하지 않음
 - 보안 (`05`)
-  - guard hook 이 없는 호스트는 그 호스트의 승인 모드·sandbox 설정을 `akit setup` 이 안내
+  - guard hook 이 없는 호스트는 그 호스트의 승인 모드·sandbox 설정을 `gatejigi setup` 이 안내
   - 보안 행동 평가는 Claude Code 기준. 다른 호스트는 스모크에 지시문 주입 케이스 1개 포함
 - 관측 (`06`)
   - 사용량을 얻을 수 없는 호스트는 실행 사실만 기록하고 토큰은 `null`
@@ -95,7 +95,7 @@ date: 2026-12-12
 
 | 기존 | 처분 |
 |---|---|
-| `sync_hosts.py`, `sync_claude_settings.py` 의 adapter 생성 | 삭제. `akit setup` 의 복사로 대체 |
+| `sync_hosts.py`, `sync_claude_settings.py` 의 adapter 생성 | 삭제. `gatejigi setup` 의 복사로 대체 |
 | `.claude/agents/`, `.github/agents/`, `.gemini/commands/` 생성물 | 삭제. subagent 정의는 지원 호스트에만 같은 내용으로 제공 |
 | `GEMINI.md` | 대상 프로젝트가 `AGENTS.md` 를 가져오는 한 줄로 유지 |
 | `[AI: ...]` 태그, `preferred_cli`, `cli_models`, `host_models`, `routing` | 삭제. 사용 중인 호스트가 곧 실행 backend |

@@ -16,7 +16,7 @@ date: 2026-12-12
 
 - hook: 세션 종료와 subagent 종료 시점에 실행
 - 원천: 호스트가 남기는 세션 기록의 사용량 필드만 읽음
-- 저장: 대상 프로젝트 `.akit/usage.jsonl` (git ignore)
+- 저장: 대상 프로젝트 `.gatejigi/usage.jsonl` (git ignore)
 - 한 줄의 필드
 
 | 필드 | 내용 |
@@ -34,8 +34,8 @@ date: 2026-12-12
 
 ## 3. 조회
 
-- `akit usage --since <날짜> [--by work|model|agent]`
-- `akit report` (`04` 6절)가 품질 지표와 함께 출력
+- `gatejigi usage --since <날짜> [--by work|model|agent]`
+- `gatejigi report` (`04` 6절)가 품질 지표와 함께 출력
 - 벽시계 시간은 사람 대기 시간을 포함하므로 모델 지연으로 해석하지 않음
 
 ## 4. 선택 기능
@@ -52,14 +52,14 @@ date: 2026-12-12
 | `otel_collector`, `otel_summary`, `scripts/otel/` | 삭제 |
 | `observe_capture` (원문 수집) | 삭제 |
 | `observe_collect`, `native_sessions.py` | 사용량 추출 부분만 이식 |
-| `usage_report`, `usage_summary`, `observe_efficiency` | `akit usage`, `akit report` 로 대체 |
+| `usage_report`, `usage_summary`, `observe_efficiency` | `gatejigi usage`, `gatejigi report` 로 대체 |
 | LLM 조회 화면(`llm_view`) | 삭제 |
 | `models_refresh.py`, `role_tiers`, `model_tiers` | 삭제. 모델 지정은 `02` 7절 |
 
 ## 6. 성공 기준
 
 - 수동 명령 없이 모든 세션과 subagent 의 모델·토큰이 기록
-- 작업 키별 합계가 `akit usage` 로 조회
+- 작업 키별 합계가 `gatejigi usage` 로 조회
 
 ## 7. 구현자에게 맡기는 것
 

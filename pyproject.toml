@@ -1,5 +1,5 @@
 [project]
-name = "akit"
+name = "gatejigi"
 description = "Skills and a small CLI that gate planning, verification and security for coding agents"
 readme = "README.md"
 requires-python = ">=3.11"
@@ -11,23 +11,23 @@ dynamic = ["version"]
 publish = []
 
 [project.scripts]
-akit = "akit.cli:main"
+gatejigi = "gatejigi.cli:main"
 
 [build-system]
 requires = ["hatchling"]
 build-backend = "hatchling.build"
 
 [tool.hatch.version]
-path = "src/akit/__init__.py"
+path = "src/gatejigi/__init__.py"
 
 [tool.hatch.build.targets.wheel]
-packages = ["src/akit"]
+packages = ["src/gatejigi"]
 
 [tool.hatch.build.targets.wheel.force-include]
-"skills" = "akit/_data/skills"
-"agents" = "akit/_data/agents"
-"hooks" = "akit/_data/hooks"
-"templates" = "akit/_data/templates"
+"skills" = "gatejigi/_data/skills"
+"agents" = "gatejigi/_data/agents"
+"hooks" = "gatejigi/_data/hooks"
+"templates" = "gatejigi/_data/templates"
 
 [dependency-groups]
 dev = ["pytest", "ruff"]

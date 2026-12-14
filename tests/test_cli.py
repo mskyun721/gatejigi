@@ -1,6 +1,6 @@
 import pytest
 
-from akit.cli import COMMANDS, main
+from gatejigi.cli import COMMANDS, main
 
 
 def test_version(capsys):
@@ -32,12 +32,12 @@ def test_hook_is_a_noop_in_p0(stage, capsys):
     assert main(["hook", stage]) == 0
 
 
-def test_akit_error_becomes_one_line_and_exit_1(monkeypatch, capsys):
-    from akit import cli
-    from akit.errors import AkitError
+def test_gatejigi_error_becomes_one_line_and_exit_1(monkeypatch, capsys):
+    from gatejigi import cli
+    from gatejigi.errors import GatejigiError
 
     def boom(_):
-        raise AkitError("깨짐")
+        raise GatejigiError("깨짐")
 
     monkeypatch.setitem(cli.COMMANDS, "doctor", cli.COMMANDS["doctor"]._replace(handler=boom))
     assert main(["doctor"]) == 1

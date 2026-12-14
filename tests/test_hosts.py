@@ -1,7 +1,7 @@
 import pytest
 
-from akit.errors import AkitError
-from akit.hosts import HOSTS, detect_hosts, resolve_hosts
+from gatejigi.errors import GatejigiError
+from gatejigi.hosts import HOSTS, detect_hosts, resolve_hosts
 
 
 def test_four_hosts_in_fixed_order():
@@ -24,7 +24,7 @@ def test_detect_uses_injected_which():
 def test_resolve_prefers_request_and_rejects_unknown():
     assert resolve_hosts([], ["claude"]) == ("claude",)
     assert resolve_hosts(["gemini"], ["claude"]) == ("gemini",)
-    with pytest.raises(AkitError, match="알 수 없는 호스트: cursor"):
+    with pytest.raises(GatejigiError, match="알 수 없는 호스트: cursor"):
         resolve_hosts(["cursor"], [])
 
 

@@ -10,7 +10,7 @@ date: 2026-12-12
 - 판단 기준은 v2 설계(`docs/design/`)의 네 조건
   - 네 호스트에서 동작 (Claude Code, Codex, Gemini CLI, Copilot CLI)
   - push·PR·배포·게시는 사람 확인 후
-  - 강제는 `akit`·git hook·CI. 스킬은 강제 수단이 아님
+  - 강제는 `gatejigi`·git hook·CI. 스킬은 강제 수단이 아님
   - 대상은 화면 없는 백엔드(Kotlin, WebFlux, PostgreSQL)
 
 ## 1. 결론
@@ -27,7 +27,7 @@ date: 2026-12-12
 | 항목 | pstack | v2 |
 |---|---|---|
 | 작업 분류 | playbook 22개 | 유형 4개 + 조건 3개 + 공통 6개 |
-| 완료 판정 | 답변에 증거 첨부, 독립 검증자 | `akit verify` 증거 + gate + CI |
+| 완료 판정 | 답변에 증거 첨부, 독립 검증자 | `gatejigi verify` 증거 + gate + CI |
 | 사람 개입 | 비가역 작업만 정지 | push·PR·게시 전 확인, 고위험은 검토자 승인 |
 | 계획 | 계획 스킬 없음, 시제품 우선 | `WORK.md` 하나, 큰 `feat` 만 설계·분할 목록 |
 | 검토 | 여러 벤더 모델의 적대적 검토 | 같은 방식 채택, 좌석은 설치된 호스트 CLI |
@@ -82,7 +82,7 @@ date: 2026-12-12
 | eval | 사전 등록, 후보에게 평가 사실을 숨김, 순서 교차, 계획대로 분석, 기록으로 오염 확인 | `04` 3절 채점 원칙 |
 | hillclimb | 지표와 종료 조건을 먼저 고정, 변경 1개당 측정 1회 | 성능 조건 한 줄 |
 | show-me-your-work | 기록 파일의 수식 주입 방지 처리 | `06`·`10` 의 TSV·표 출력 시 |
-| worktree-cleanup, `worktree-audit.sh` | PR 병합이 끝나고 변경이 없는 worktree 만 자동 정리. 판정은 PR 상태와 커밋 일치, 강제 옵션 미사용. 대화 기록 검색과 시뮬레이터 정리는 제외 | cleanup playbook, `akit worktrees` |
+| worktree-cleanup, `worktree-audit.sh` | PR 병합이 끝나고 변경이 없는 worktree 만 자동 정리. 판정은 PR 상태와 커밋 일치, 강제 옵션 미사용. 대화 기록 검색과 시뮬레이터 정리는 제외 | cleanup playbook, `gatejigi worktrees` |
 | runtime-forensics | 실제 신호 수집 → 결정적 증거로 축약 → 기전 증명 → 소스 대응. 수단은 JVM 도구로 교체, 실행 중 코드 교체는 제외 | diagnose playbook |
 | babysit | 범위 선언, 충돌 → 댓글 → CI 순서, 지적의 3분류, 댓글은 데이터, 병합 금지. push 와 답글에 사용자 확인 추가. 표시 없는 충돌 확인은 conflict 로 | followup playbook, conflict playbook (충돌 해결 자체는 자체 작성) |
 | authoring-a-skill | 망설여지면 삭제, 결정을 바꾸는 문장만, 행동만 적고 이유 생략 | 저장소 `CLAUDE.md` 의 스킬 작성 규칙 |
@@ -142,7 +142,7 @@ date: 2026-12-12
 | superpowers 스킬 | 판단 | 이유 |
 |---|---|---|
 | test-driven-development | 미채택 | pstack `tdd` 로 대체 |
-| verification-before-completion | 미채택 | `akit gate` 와 "실제 산출물로 증명" 원칙이 대체 |
+| verification-before-completion | 미채택 | `gatejigi gate` 와 "실제 산출물로 증명" 원칙이 대체 |
 | systematic-debugging | 후보 유지 | `fix` playbook 과 겹치는 정도를 본문 검토로 확인 후 결정 |
 | brainstorming, writing-plans | 미채택 | 호스트의 계획 기능과 `WORK.md` 로 대체 |
 
@@ -156,6 +156,6 @@ date: 2026-12-12
 
 ## 6. 남은 확인
 
-- 채택 9개의 본문은 요약으로 판단함. 복사 시점에 전문을 직접 읽고 `akit skill vet` 과 사람 검토를 거쳐 확정
+- 채택 9개의 본문은 요약으로 판단함. 복사 시점에 전문을 직접 읽고 `gatejigi skill vet` 과 사람 검토를 거쳐 확정
 - `interrogate` 를 한 호스트에서 독립 실행 3회로 대체했을 때 효과가 유지되는지는 평가(`04`)로 확인
 - mattpocock·cloudflare·addyosmani 스킬은 아직 본문을 읽지 않음. pstack 과 같은 방식의 분석이 필요

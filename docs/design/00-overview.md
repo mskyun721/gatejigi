@@ -1,10 +1,10 @@
 ---
-title: agent-platform v2 설계 개요
+title: gatejigi 설계 개요
 status: draft
 date: 2026-12-13
 ---
 
-# agent-platform v2 설계 개요
+# gatejigi 설계 개요
 
 ## 1. 의도
 
@@ -55,7 +55,7 @@ date: 2026-12-13
 | 안 | 내용 | 장점 | 단점 |
 |---|---|---|---|
 | A. 제자리 축소 | 기존 저장소에서 기능 삭제 | 이력·코드 유지 | 구조(레지스트리, 역할 gate, adapter)가 남아 고착 해소 불가 |
-| **B. 얇은 스킬 묶음 + 강제 계층 (채택)** | 공통 스킬(`SKILL.md`) + 작은 CLI(`akit`) + git hook + CI | 중복 제거 폭 최대, 강제력이 호스트와 무관 | hook·내장 평가 같은 편의 기능은 호스트마다 차이 |
+| **B. 얇은 스킬 묶음 + 강제 계층 (채택)** | 공통 스킬(`SKILL.md`) + 작은 CLI(`gatejigi`) + git hook + CI | 중복 제거 폭 최대, 강제력이 호스트와 무관 | hook·내장 평가 같은 편의 기능은 호스트마다 차이 |
 | C. pstack 포크 | pstack 을 포크해 검사만 추가 | 시작이 가장 빠름 | Cursor 전제 기능 다수, 강제 계층이 부차적 위치로 밀림 |
 
 - 채택 근거: 목표 세 분야가 모두 "실행되는 검사"를 필요로 하므로 강제 계층이 중심인 B 가 적합
@@ -64,22 +64,22 @@ date: 2026-12-13
 ## 7. 구조
 
 ```
-agent-platform-v2/
-├── pyproject.toml               # 배포물: Python 패키지 `akit`
+gatejigi/
+├── pyproject.toml               # 배포물: Python 패키지 `gatejigi`
 ├── .claude-plugin/              # 같은 저장소가 Claude Code 플러그인 형식도 만족
 ├── skills/                      # 진입 스킬, playbook, 일반 스킬 (직접 작성)
 ├── agents/                      # verifier, attacker (2개)
 ├── hooks/                       # hooks.json, guard 스크립트
-├── src/akit/                    # 강제 계층 CLI (core, checks, security, hosts, setup, usage, publish)
-├── templates/                   # 대상 프로젝트에 놓는 파일 (akit.toml, CI, git hook, WORK.md)
+├── src/gatejigi/                    # 강제 계층 CLI (core, checks, security, hosts, setup, usage, publish)
+├── templates/                   # 대상 프로젝트에 놓는 파일 (gatejigi.toml, CI, git hook, WORK.md)
 ├── evals/                       # 평가 케이스
 ├── vendor/skills.lock           # 원문 그대로 들인 외부 스킬이 있을 때만: 출처·커밋·해시
 └── docs/                        # design, research
 ```
 
 - 상세 구조와 설치 흐름은 `11`
-- 설치 1줄(`uv tool install ...`), 적용 1줄(`akit setup`). 대상 프로젝트에는 `akit.toml` 과 스킬, git hook, CI workflow 가 놓임
-- 지원 호스트: Claude Code, Codex, Gemini CLI, Copilot CLI. 강제력은 `akit`·git hook·CI 에 있어 네 호스트 동일
+- 설치 1줄(`uv tool install ...`), 적용 1줄(`gatejigi setup`). 대상 프로젝트에는 `gatejigi.toml` 과 스킬, git hook, CI workflow 가 놓임
+- 지원 호스트: Claude Code, Codex, Gemini CLI, Copilot CLI. 강제력은 `gatejigi`·git hook·CI 에 있어 네 호스트 동일
 - 프로젝트 레지스트리 없음. 대상은 현재 작업 디렉터리
 
 ## 8. 기능별 문서
@@ -139,7 +139,7 @@ agent-platform-v2/
 | D2 | 작업 문서는 `WORK.md` 하나, 문서 승인 단계 없음. 기획도 별도 문서가 아니라 `WORK.md` 의 기획 절 | 사람 승인은 PR 리뷰로 일원화. 문서 분리는 기존의 문서 증가 문제로 되돌아갈 위험 | `01`, `02` |
 | D3 | 프로젝트 레지스트리 제거 | 쓰기 경계는 호스트 권한·sandbox 로 대체 | `01`, `05` |
 | D4 | 게시·DB 검토·다이어그램은 1차 범위, 투자 리서치는 제외 (모두 사용자 결정). 코드 그래프는 비교 실험 후 결정(미결정) | 다이어그램은 산출물 문서화에 사용 | `07`, `09`, `10` |
-| D5 | 저장소 이름 `agent-platform-v2`, CLI 이름 `akit` | 임시 이름 | 전체 |
+| D5 | 저장소·패키지·CLI 이름 `gatejigi` (사용자 결정) | 문지기 역할을 이름에 반영, PyPI 에 같은 이름 없음 | 전체 |
 
 ## 11. 성공 기준
 

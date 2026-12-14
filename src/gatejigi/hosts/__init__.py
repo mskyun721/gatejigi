@@ -1,9 +1,9 @@
 import shutil
 from collections.abc import Callable, Sequence
 
-from akit.errors import AkitError
-from akit.hosts import claude, codex, copilot, gemini
-from akit.hosts.base import HostSpec
+from gatejigi.errors import GatejigiError
+from gatejigi.hosts import claude, codex, copilot, gemini
+from gatejigi.hosts.base import HostSpec
 
 HOSTS: dict[str, HostSpec] = {
     module.SPEC.name: module.SPEC for module in (claude, codex, gemini, copilot)
@@ -19,5 +19,5 @@ def resolve_hosts(requested: Sequence[str], detected: Sequence[str]) -> tuple[st
         return tuple(detected)
     for name in requested:
         if name not in HOSTS:
-            raise AkitError(f"알 수 없는 호스트: {name}")
+            raise GatejigiError(f"알 수 없는 호스트: {name}")
     return tuple(name for name in HOSTS if name in requested)

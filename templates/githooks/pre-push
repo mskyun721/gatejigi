@@ -1,3 +1,3 @@
 #!/bin/sh
-# managed-by: akit
-exec akit hook pre-push
+# managed-by: gatejigi
+exec gatejigi hook pre-push

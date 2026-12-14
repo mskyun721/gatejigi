@@ -3,9 +3,9 @@ import sys
 from collections.abc import Callable
 from typing import NamedTuple
 
-from akit import __version__
-from akit.errors import AkitError
-from akit.setup.commands import cmd_doctor, cmd_setup, cmd_uninstall
+from gatejigi import __version__
+from gatejigi.errors import GatejigiError
+from gatejigi.setup.commands import cmd_doctor, cmd_setup, cmd_uninstall
 
 Handler = Callable[[argparse.Namespace], int]
 
@@ -19,7 +19,7 @@ class CommandSpec(NamedTuple):
 
 def _hook(args: argparse.Namespace) -> int:
     # Stable entry point called by git hooks and CI; later phases fill in the checks.
-    print(f"akit: {args.stage} 검사 없음 (뼈대 단계)")
+    print(f"gatejigi: {args.stage} 검사 없음 (뼈대 단계)")
     return 0
 
 
@@ -45,8 +45,8 @@ COMMANDS: dict[str, CommandSpec] = {
 
 
 def _build_parser() -> argparse.ArgumentParser:
-    parser = argparse.ArgumentParser(prog="akit", description="기획·검증·보안 gate 를 위한 CLI")
-    parser.add_argument("--version", action="version", version=f"akit {__version__}")
+    parser = argparse.ArgumentParser(prog="gatejigi", description="기획·검증·보안 gate 를 위한 CLI")
+    parser.add_argument("--version", action="version", version=f"gatejigi {__version__}")
     sub = parser.add_subparsers(dest="command", metavar="<명령>")
     for spec in COMMANDS.values():
         label = spec.summary if spec.handler else f"{spec.summary} (준비 중)"
@@ -83,7 +83,7 @@ def main(argv: list[str] | None = None) -> int:
         return 2
     try:
         return COMMANDS[args.command].handler(args)
-    except AkitError as exc:
+    except GatejigiError as exc:
         print(f"오류: {exc}", file=sys.stderr)
         return 1
     except OSError as exc:

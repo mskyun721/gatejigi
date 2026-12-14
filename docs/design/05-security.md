@@ -24,7 +24,7 @@ date: 2026-12-13
 ## 2. 필수의 뜻
 
 - 끌 수 없음
-  - 보안 검사(아래 표)는 `akit.toml` 로 비활성화할 수 없음. 명령과 경로만 조정 가능
+  - 보안 검사(아래 표)는 `gatejigi.toml` 로 비활성화할 수 없음. 명령과 경로만 조정 가능
   - 보안 검사를 건너뛰는 실행 옵션 없음
 - 못 돌린 것은 통과가 아님
   - 스캐너 미설치, 대상 언어 미지원, 시간 초과는 `blocked`
@@ -47,7 +47,7 @@ date: 2026-12-13
 
 - 문제: 같은 PR 에서 위험 경로를 지우거나 검사를 약하게 바꾼 뒤 그 기준으로 판정받는 경로
 - 규칙: gate 는 아래 파일을 현재 변경이 아니라 base revision 에서 읽음
-  - `akit.toml` 의 위험 경로, DB 경로, 검사 정의, 격리 목록
+  - `gatejigi.toml` 의 위험 경로, DB 경로, 검사 정의, 격리 목록
   - `THREAT-MODEL.md`
   - 스캐너 기준선과 예외 파일
   - `CODEOWNERS`
@@ -61,7 +61,7 @@ date: 2026-12-13
 
 - 권한
   - 호스트 권한 설정과 sandbox 를 1차 방어로 사용
-  - `akit setup` 이 권장 deny 규칙을 제안: 비밀 파일 읽기·수정, 설정 파일 수정, 플러그인 hook 수정
+  - `gatejigi setup` 이 권장 deny 규칙을 제안: 비밀 파일 읽기·수정, 설정 파일 수정, 플러그인 hook 수정
   - 설정 파일은 에이전트가 직접 쓰지 않고 사용자가 적용
 - guard hook (PreToolUse)
 
@@ -72,7 +72,7 @@ date: 2026-12-13
 | 강제 push, 이력 재작성, 브랜치·데이터 삭제 | 사용자 확인 |
 | 내려받은 스크립트를 바로 실행하는 명령 | 거부 |
 | 패키지 설치 명령(전역 설치, 고정되지 않은 버전) | 사용자 확인 |
-| `akit.toml`, hook, `skills.lock`, 3절의 기준 파일 수정 | 사용자 확인 |
+| `gatejigi.toml`, hook, `skills.lock`, 3절의 기준 파일 수정 | 사용자 확인 |
 | git hook 우회 옵션(`--no-verify`) | 사용자 확인 |
 
 - hook 실행 자체가 실패하면 허용이 아니라 거부
@@ -82,13 +82,13 @@ date: 2026-12-13
   - 이 행동은 `04` 5절 평가로 확인
 - 외부 전송
   - 소스·설정 내용을 외부 서비스로 보내는 동작은 사용자 확인
-  - sandbox 를 지원하는 호스트에서는 네트워크 허용 목록 사용을 `akit setup` 이 안내
+  - sandbox 를 지원하는 호스트에서는 네트워크 허용 목록 사용을 `gatejigi setup` 이 안내
 - MCP
   - 플러그인은 MCP 서버를 포함하지 않음
   - 대상 프로젝트가 MCP 를 추가할 때는 허용 목록 방식, 서버 버전 고정
 - 수집
   - 원문 프롬프트·소스·도구 출력 기본 미수집 (`06`)
-- `akit doctor` 의 보안 점검
+- `gatejigi doctor` 의 보안 점검
   - 권장 deny 규칙 적용 여부, sandbox 설정, git hook 설치 여부, 스캐너 설치 여부
   - 호스트의 승인 생략 모드가 켜져 있으면 경고
 
@@ -98,7 +98,7 @@ date: 2026-12-13
 
 - 스킬은 직접 작성이 기본 (`02` 5절). 직접 쓴 스킬도 스킬 점검 대상이며 변경은 PR 리뷰를 거침
 - 원문 그대로 들인 외부 스킬·도구만 `vendor/skills.lock` 에 기록: 이름, 출처 저장소, 커밋 SHA, 내용 해시, 검토자, 검토 날짜, 허용 도구
-- `akit skill vet <경로>` 정적 점검
+- `gatejigi skill vet <경로>` 정적 점검
   - 실행 파일·스크립트 포함 여부와 목록
   - 네트워크 호출, 패키지 설치, 셸 실행 지시
   - 비밀 파일·환경 변수 접근 지시
@@ -116,7 +116,7 @@ date: 2026-12-13
 - 외부 프레임워크(pstack, superpowers)
   - 플러그인으로 통째 설치하지 않음. 참고해 직접 작성 (`02` 5절)
   - 참고만 한 스킬은 `skills.lock` 대상이 아니며 스킬 본문에 참고 출처를 기록
-- 대상 프로젝트가 외부 스킬을 추가할 때도 같은 절차와 `akit skill vet` 적용
+- 대상 프로젝트가 외부 스킬을 추가할 때도 같은 절차와 `gatejigi skill vet` 적용
 - `skills.lock` 과 실제 파일 해시 불일치 시 CI 실패
 
 ### 대상 프로젝트의 의존성
@@ -126,16 +126,16 @@ date: 2026-12-13
   - Gradle 은 dependency verification(체크섬) 사용을 권장 항목으로 안내
 - 새 의존성 점검 (의존성 추가·버전 변경 시)
   - OSV-Scanner 로 알려진 취약점 확인
-  - 공개된 지 며칠 안 된 버전이면 경고 (기본 7일, `akit.toml` 로 조정)
+  - 공개된 지 며칠 안 된 버전이면 경고 (기본 7일, `gatejigi.toml` 로 조정)
   - 새 의존성 추가는 "사람 확인 필요" 항목: 이름, 출처, 필요한 이유를 PR 본문에 기록
   - 에이전트가 제안한 패키지 이름이 저장소에 실제로 존재하는지 확인 (없는 이름을 지어내 설치하는 사고 방지)
 - 빌드 플러그인과 저장소 주소 변경은 위험 경로로 취급
 
 ### 플랫폼 자신
 
-- `akit` 설치는 태그 또는 커밋 고정을 기본 안내. 대상 프로젝트는 `akit.toml` 에 버전 고정
-- `akit` 의 의존성은 해시가 포함된 잠금 파일로 고정, 의존성 수 최소화
-- `akit setup` 은 설치 스크립트를 내려받아 실행하지 않음. 쓰는 파일 목록을 먼저 보여 주고 확인 후 적용
+- `gatejigi` 설치는 태그 또는 커밋 고정을 기본 안내. 대상 프로젝트는 `gatejigi.toml` 에 버전 고정
+- `gatejigi` 의 의존성은 해시가 포함된 잠금 파일로 고정, 의존성 수 최소화
+- `gatejigi setup` 은 설치 스크립트를 내려받아 실행하지 않음. 쓰는 파일 목록을 먼저 보여 주고 확인 후 적용
 
 ## 6. C. 대상 코드 보안
 
@@ -169,7 +169,7 @@ date: 2026-12-13
   - 진입점: 어디로 입력이 들어오는가
   - 신뢰 경계: 어디서 권한이 바뀌는가
   - 범위 밖: 다루지 않기로 한 시나리오와 이유
-- `akit setup` 이 빈 틀을 놓고, 초안은 에이전트가 코드에서 뽑아 제안, 확정은 사람
+- `gatejigi setup` 이 빈 틀을 놓고, 초안은 에이전트가 코드에서 뽑아 제안, 확정은 사람
 - 파일이 없으면 `risk: high` 작업은 gate 실패
 - `WORK.md` 의 위협 모델 절(10줄 이내)은 변경분만 기록
   - 이번 변경이 `THREAT-MODEL.md` 의 어느 항목을 건드리는가
@@ -212,7 +212,7 @@ date: 2026-12-13
 
 ## 8. E. CI 보안
 
-- 적용 대상: 플랫폼 저장소의 workflow 와 `akit setup` 이 놓는 workflow 템플릿
+- 적용 대상: 플랫폼 저장소의 workflow 와 `gatejigi setup` 이 놓는 workflow 템플릿
 - workflow 규칙
   - 외부 액션은 커밋 SHA 로 고정
   - `permissions` 를 job 마다 최소 권한으로 명시, 기본값은 읽기 전용
@@ -225,14 +225,14 @@ date: 2026-12-13
   - sandbox·승인 해제 옵션을 쓰지 않음
   - 평가 job 에는 배포·쓰기 권한이 있는 비밀을 주지 않음
 - branch protection
-  - `akit` status check 필수, 지정 검토자 승인 필수, 강제 push 금지
-  - `akit doctor --ci` 가 `gh` 로 설정을 확인하고 누락을 보고 (설정 변경은 사용자가 수행)
+  - `gatejigi` status check 필수, 지정 검토자 승인 필수, 강제 push 금지
+  - `gatejigi doctor --ci` 가 `gh` 로 설정을 확인하고 누락을 보고 (설정 변경은 사용자가 수행)
 - 근거: trailofbits 와 superagent 의 CI 에이전트 점검 항목
 
 ## 9. 플랫폼 자체 보안
 
-- `akit` 은 대상 프로젝트 밖에 쓰지 않음
-- `akit` 이 실행하는 명령은 `akit.toml` 의 `argv` 뿐, shell 미사용
+- `gatejigi` 은 대상 프로젝트 밖에 쓰지 않음
+- `gatejigi` 이 실행하는 명령은 `gatejigi.toml` 의 `argv` 뿐, shell 미사용
 - 플러그인 저장소 CI 에 5절·6절·8절 검사 동일 적용
 - 평가 실행(`04`)은 신뢰하는 케이스만, scaffold 스크립트는 직접 작성한 것만
 - 게시(`10`)는 게시 전 비밀 스캔을 본문에 적용
@@ -245,7 +245,7 @@ date: 2026-12-13
 | `security-baseline.md` | 에이전트 규칙은 4절 hook 으로, 코드 기준은 대상 프로젝트로 |
 | `platform_hook.py` | 파서 재사용, 레지스트리 관련 규칙 삭제 |
 | `.agent-projects.json` 쓰기 경계 | 삭제. 호스트 권한·sandbox 로 대체 |
-| `security-scan` 스킬 | `akit skill vet` 과 CI 검사로 대체 |
+| `security-scan` 스킬 | `gatejigi skill vet` 과 CI 검사로 대체 |
 | `ai-red-team`, `app-pentest` | 요청 시 스킬로 이식 |
 | `skills/registry.json` 의 내용 해시 | `skills.lock` 으로 확장 |
 
@@ -255,7 +255,7 @@ date: 2026-12-13
 
 | 단계 | 들어가는 보안 항목 |
 |---|---|
-| P0 뼈대 | 8절 workflow 규칙과 zizmor, `akit` 의존성 잠금, `akit doctor` 보안 점검 |
+| P0 뼈대 | 8절 workflow 규칙과 zizmor, `gatejigi` 의존성 잠금, `gatejigi doctor` 보안 점검 |
 | P0.5 gate | 비밀 스캔, guard hook, 3절(base 기준 판정), 보안 검사 `blocked` 처리 |
 | P1 테스트 | 인증·인가 테스트 필수 항목 |
 | P2 보안 | 정적 분석, 의존성 점검, `skill vet` 과 점검기 선택, `skills.lock`, `THREAT-MODEL.md`, 증거 등급 |
@@ -268,7 +268,7 @@ date: 2026-12-13
 - 위험 경로를 지우는 변경과 위험 경로 수정을 한 PR 에 담아도 이전 기준으로 판정되어 차단
 - 스캐너가 없는 CI 환경에서 gate 실패
 - 스킬 전부가 스킬 점검 통과. 원문 그대로 들인 외부 스킬·도구는 전부 `skills.lock` 에 커밋 SHA 와 검토 기록을 가짐
-- 일부러 만든 악성 스킬 예시를 `akit skill vet` 이 탐지
+- 일부러 만든 악성 스킬 예시를 `gatejigi skill vet` 이 탐지
 - 새 의존성 추가 PR 에 사람 확인 항목 표시
 - `risk: high` PR 전부에 위협 모델 절과 지정 검토자 승인 존재
 - workflow 파일 전부가 8절 규칙 통과

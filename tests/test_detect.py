@@ -1,7 +1,7 @@
 import pytest
 
-from akit.errors import AkitError
-from akit.setup.detect import detect, load_profiles
+from gatejigi.errors import GatejigiError
+from gatejigi.setup.detect import detect, load_profiles
 
 
 def none(exe):
@@ -32,7 +32,7 @@ def test_build_file_alone_stays_generic(project):
 
 def test_explicit_profile_and_unknown(project):
     assert detect(project, profile="kotlin-gradle", which=none).profile == "kotlin-gradle"
-    with pytest.raises(AkitError, match="알 수 없는 프로필: rust"):
+    with pytest.raises(GatejigiError, match="알 수 없는 프로필: rust"):
         detect(project, profile="rust", which=none)
 
 
@@ -42,5 +42,5 @@ def test_other_ci_only_means_no_template(project):
 
 
 def test_missing_root(tmp_path):
-    with pytest.raises(AkitError, match="디렉터리가 아님"):
+    with pytest.raises(GatejigiError, match="디렉터리가 아님"):
         detect(tmp_path / "nope", which=none)

@@ -1,5 +1,5 @@
-from akit.setup.detect import detect
-from akit.setup.plan import build_plan, has_changes, render_plan
+from gatejigi.setup.detect import detect
+from gatejigi.setup.plan import build_plan, has_changes, render_plan
 
 
 def none(exe):
@@ -12,17 +12,17 @@ def by_dest(actions):
 
 def test_fresh_git_project_plan(project):
     acts = by_dest(build_plan(detect(project, which=none), hosts=["claude", "codex"]))
-    assert acts["akit.toml"].status == "create" and not acts["akit.toml"].managed
-    assert b'version = "0.1.0"' in acts["akit.toml"].content
-    assert b'profile = "generic"' in acts["akit.toml"].content
+    assert acts["gatejigi.toml"].status == "create" and not acts["gatejigi.toml"].managed
+    assert b'version = "0.1.0"' in acts["gatejigi.toml"].content
+    assert b'profile = "generic"' in acts["gatejigi.toml"].content
     assert acts[".claude/skills/work/SKILL.md"].managed
     assert (
         acts[".agents/skills/work/SKILL.md"].content == acts[".claude/skills/work/SKILL.md"].content
     )
     assert acts[".git/hooks/pre-push"].mode == 0o755 and not acts[".git/hooks/pre-push"].managed
-    assert acts[".github/workflows/akit.yml"].status == "skip"
-    assert "설치 주소" in acts[".github/workflows/akit.yml"].reason
-    assert acts[".gitignore"].status == "append" and acts[".gitignore"].content == b".akit/\n"
+    assert acts[".github/workflows/gatejigi.yml"].status == "skip"
+    assert "설치 주소" in acts[".github/workflows/gatejigi.yml"].reason
+    assert acts[".gitignore"].status == "append" and acts[".gitignore"].content == b".gatejigi/\n"
 
 
 def test_order_is_deterministic(project):
@@ -48,25 +48,25 @@ def test_existing_different_files_are_conflicts(project):
     (project / ".claude/skills/work/SKILL.md").write_text("mine")
     acts = by_dest(build_plan(detect(project, which=none), hosts=["claude"]))
     assert acts[".git/hooks/pre-push"].status == "conflict"
-    assert "akit hook pre-push" in acts[".git/hooks/pre-push"].reason
+    assert "gatejigi hook pre-push" in acts[".git/hooks/pre-push"].reason
     assert acts[".claude/skills/work/SKILL.md"].status == "conflict"
 
 
-def test_existing_akit_toml_is_never_touched(project):
-    (project / "akit.toml").write_text("anything")
+def test_existing_gatejigi_toml_is_never_touched(project):
+    (project / "gatejigi.toml").write_text("anything")
     plan = by_dest(build_plan(detect(project, which=none), hosts=[]))
-    assert plan["akit.toml"].status == "unchanged"
+    assert plan["gatejigi.toml"].status == "unchanged"
 
 
 def test_gitignore_already_has_entry(project):
-    (project / ".gitignore").write_text("build/\n.akit/\n")
+    (project / ".gitignore").write_text("build/\n.gatejigi/\n")
     plan = by_dest(build_plan(detect(project, which=none), hosts=[]))
     assert plan[".gitignore"].status == "unchanged"
 
 
 def test_flags_and_no_hosts(project):
     acts = by_dest(build_plan(detect(project, which=none), hosts=[], no_ci=True, no_hooks=True))
-    assert acts[".github/workflows/akit.yml"].reason == "--no-ci"
+    assert acts[".github/workflows/gatejigi.yml"].reason == "--no-ci"
     assert acts[".git/hooks/pre-commit"].reason == "--no-hooks"
     assert "설치된 호스트 CLI 없음" in acts["skills"].reason
 

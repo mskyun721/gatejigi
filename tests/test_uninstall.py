@@ -1,4 +1,4 @@
-from akit.cli import main
+from gatejigi.cli import main
 
 
 def setup(project):
@@ -13,10 +13,10 @@ def remaining(project):
     )
 
 
-def test_uninstall_leaves_only_akit_toml(project):
+def test_uninstall_leaves_only_gatejigi_toml(project):
     setup(project)
     assert main(["uninstall", "--root", str(project), "--yes"]) == 0
-    assert remaining(project) == ["akit.toml"]
+    assert remaining(project) == ["gatejigi.toml"]
     assert not (project / ".claude").exists()
     assert not (project / ".github").exists()
     assert not (project / ".git/hooks/pre-push").exists()
@@ -42,15 +42,15 @@ def test_uninstall_keeps_foreign_hook_and_other_gitignore_lines(project):
 
 
 def test_uninstall_leaves_gitignore_line_it_did_not_add(project):
-    (project / ".gitignore").write_text(".akit/\n")
+    (project / ".gitignore").write_text(".gatejigi/\n")
     setup(project)
     main(["uninstall", "--root", str(project), "--yes"])
-    assert (project / ".gitignore").read_text() == ".akit/\n"
+    assert (project / ".gitignore").read_text() == ".gatejigi/\n"
 
 
 def test_uninstall_without_lock(project, capsys):
     assert main(["uninstall", "--root", str(project), "--yes"]) == 1
-    assert "akit.lock 없음" in capsys.readouterr().err
+    assert "gatejigi.lock 없음" in capsys.readouterr().err
 
 
 def test_setup_after_uninstall_restores(project):

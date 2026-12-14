@@ -1,5 +1,5 @@
-from akit import __version__
-from akit.resources import data_root, iter_files
+from gatejigi import __version__
+from gatejigi.resources import data_root, iter_files
 
 
 def test_version():

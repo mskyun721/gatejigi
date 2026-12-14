@@ -1,4 +1,4 @@
-name: akit
+name: gatejigi
 on:
   pull_request:
   push:
@@ -15,5 +15,5 @@ jobs:
         with:
           persist-credentials: false
       - uses: astral-sh/setup-uv@36300bab3f61b84e19f32b6bd26b7897f3c7e951 # v10.4.2
-      - run: uv tool install "git+https://github.com/<owner>/<repo>@v{{akit_version}}"
-      - run: akit hook ci
+      - run: uv tool install "git+https://github.com/<owner>/<repo>@v{{gatejigi_version}}"
+      - run: gatejigi hook ci

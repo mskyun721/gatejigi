@@ -4,17 +4,17 @@ from collections.abc import Sequence
 from dataclasses import dataclass, field
 from pathlib import Path
 
-from akit.resources import data_root
-from akit.setup.lock import LOCK_NAME, Lock, LockEntry, sha256_bytes
-from akit.setup.paths import safe_dest
-from akit.setup.plan import HOOK_STAGES, IGNORE_FILE, Action
+from gatejigi.resources import data_root
+from gatejigi.setup.lock import LOCK_NAME, Lock, LockEntry, sha256_bytes
+from gatejigi.setup.paths import safe_dest
+from gatejigi.setup.plan import HOOK_STAGES, IGNORE_FILE, Action
 
 __all__ = ["apply_plan", "check", "safe_dest", "uninstall", "UninstallResult"]
 
 
 def _write_atomic(target: Path, data: bytes, mode: int) -> None:
     target.parent.mkdir(parents=True, exist_ok=True)
-    fd, tmp = tempfile.mkstemp(dir=target.parent, prefix=".akit-")
+    fd, tmp = tempfile.mkstemp(dir=target.parent, prefix=".gatejigi-")
     try:
         with os.fdopen(fd, "wb") as handle:
             handle.write(data)
@@ -110,7 +110,7 @@ def uninstall(root: Path, lock: Lock) -> UninstallResult:
         if hook.read_bytes() == shipped:
             hook.unlink()
             result.removed.append(dest)
-        elif b"akit hook" in hook.read_bytes():
+        elif b"gatejigi hook" in hook.read_bytes():
             result.kept_modified.append(dest)
 
     if lock.gitignore_lines and ignore.is_file():

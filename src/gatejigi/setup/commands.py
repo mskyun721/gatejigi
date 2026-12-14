@@ -2,21 +2,21 @@ import argparse
 import sys
 from pathlib import Path
 
-from akit import __version__
-from akit.errors import AkitError
-from akit.hosts import resolve_hosts
-from akit.setup.apply import apply_plan, check, uninstall
-from akit.setup.detect import detect
-from akit.setup.doctor import render_findings, run_doctor
-from akit.setup.lock import LOCK_NAME, Lock, read_lock, write_lock
-from akit.setup.plan import build_plan, has_changes, render_plan
+from gatejigi import __version__
+from gatejigi.errors import GatejigiError
+from gatejigi.hosts import resolve_hosts
+from gatejigi.setup.apply import apply_plan, check, uninstall
+from gatejigi.setup.detect import detect
+from gatejigi.setup.doctor import render_findings, run_doctor
+from gatejigi.setup.lock import LOCK_NAME, Lock, read_lock, write_lock
+from gatejigi.setup.plan import build_plan, has_changes, render_plan
 
 
 def confirm(question: str, assume_yes: bool) -> bool:
     if assume_yes:
         return True
     if not sys.stdin.isatty():
-        raise AkitError("확인이 필요함: --yes 를 지정")
+        raise GatejigiError("확인이 필요함: --yes 를 지정")
     return input(f"{question} [y/N] ").strip() in ("y", "Y")
 
 
@@ -27,7 +27,7 @@ def cmd_setup(args: argparse.Namespace) -> int:
 
     if args.check:
         if lock is None:
-            raise AkitError(f"{LOCK_NAME} 없음: 설치된 적이 없음")
+            raise GatejigiError(f"{LOCK_NAME} 없음: 설치된 적이 없음")
         drifted = check(root, lock)
         for dest in drifted:
             print(f"불일치: {dest}")
@@ -47,7 +47,7 @@ def cmd_setup(args: argparse.Namespace) -> int:
         return 0
 
     new_lock = Lock(
-        akit_version=__version__,
+        gatejigi_version=__version__,
         files=dict(lock.files) if lock else {},
         gitignore_lines=list(lock.gitignore_lines) if lock else [],
     )
@@ -57,7 +57,7 @@ def cmd_setup(args: argparse.Namespace) -> int:
         # Record what did land so that uninstall can still undo it.
         write_lock(root, new_lock)
         detail = f"{exc.strerror or exc}: {exc.filename or ''}".rstrip(": ")
-        raise AkitError(f"쓰기 실패 ({detail}). 적용된 부분은 {LOCK_NAME} 에 기록됨") from exc
+        raise GatejigiError(f"쓰기 실패 ({detail}). 적용된 부분은 {LOCK_NAME} 에 기록됨") from exc
     write_lock(root, new_lock)
     if not changing:
         print("변경 없음")
@@ -74,7 +74,7 @@ def cmd_uninstall(args: argparse.Namespace) -> int:
     root = Path(args.root)
     lock = read_lock(root)
     if lock is None:
-        raise AkitError(f"{LOCK_NAME} 없음: 설치된 적이 없음")
+        raise GatejigiError(f"{LOCK_NAME} 없음: 설치된 적이 없음")
     if not confirm("관리 파일을 제거할까요?", args.yes):
         print("취소함")
         return 0

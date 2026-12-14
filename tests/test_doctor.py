@@ -1,5 +1,5 @@
-from akit.cli import main
-from akit.setup.doctor import run_doctor
+from gatejigi.cli import main
+from gatejigi.setup.doctor import run_doctor
 
 
 def every(exe):
@@ -42,14 +42,14 @@ def test_unset_project_is_an_error(project, capsys):
 
 def test_broken_toml_is_reported_not_raised(project):
     setup(project)
-    (project / "akit.toml").write_text("[akit\n")
+    (project / "gatejigi.toml").write_text("[gatejigi\n")
     f = by_check(run_doctor(project, which=every))
     assert f["config"].level == "error" and "version" not in f
 
 
 def test_version_mismatch_and_drift_are_warnings(project):
     setup(project)
-    p = project / "akit.toml"
+    p = project / "gatejigi.toml"
     p.write_text(p.read_text().replace("0.1.0", "9.9.9"))
     (project / ".claude/skills/work/SKILL.md").write_text("edited")
     f = by_check(run_doctor(project, which=every))
@@ -73,7 +73,7 @@ def test_unverified_host_is_flagged(project):
     assert "미확인" in by_check(run_doctor(project, which=which))["hosts"].message
 
 
-def test_foreign_hook_without_akit_call_warns(project):
+def test_foreign_hook_without_gatejigi_call_warns(project):
     (project / ".git/hooks/pre-push").write_text("#!/bin/sh\necho mine\n")
     setup(project)
     assert levels(run_doctor(project, which=every))["git-hooks"] == "warn"

@@ -5,9 +5,9 @@ from collections.abc import Callable
 from dataclasses import dataclass
 from pathlib import Path
 
-from akit.errors import AkitError
-from akit.hosts import detect_hosts
-from akit.resources import data_root
+from gatejigi.errors import GatejigiError
+from gatejigi.hosts import detect_hosts
+from gatejigi.resources import data_root
 
 DEFAULT_CI = "github-actions"
 _OTHER_CI_MARKERS = (".gitlab-ci.yml", "Jenkinsfile", ".circleci", "azure-pipelines.yml")
@@ -89,7 +89,8 @@ def _detect_hooks(root: Path) -> tuple[str | None, str]:
     if custom:
         return (
             None,
-            f"core.hooksPath={custom} 사용 중: 그 위치의 hook 에 'akit hook <단계>' 를 직접 추가",
+            f"core.hooksPath={custom} 사용 중: "
+            "그 위치의 hook 에 'gatejigi hook <단계>' 를 직접 추가",
         )
     return ".git/hooks", ""
 
@@ -101,11 +102,11 @@ def detect(
     which: Callable[[str], str | None] = shutil.which,
 ) -> Detection:
     if not root.is_dir():
-        raise AkitError(f"디렉터리가 아님: {root}")
+        raise GatejigiError(f"디렉터리가 아님: {root}")
     profiles = load_profiles()
     if profile is not None:
         if profile not in profiles:
-            raise AkitError(f"알 수 없는 프로필: {profile}")
+            raise GatejigiError(f"알 수 없는 프로필: {profile}")
         chosen = profile
     else:
         matching = [p for p in profiles.values() if p.matches(root)]

@@ -3,9 +3,9 @@ import os
 
 import pytest
 
-from akit.cli import main
-from akit.errors import AkitError
-from akit.setup.apply import safe_dest
+from gatejigi.cli import main
+from gatejigi.errors import GatejigiError
+from gatejigi.setup.apply import safe_dest
 
 
 def run(project, *extra):
@@ -22,24 +22,24 @@ def snapshot(root):
 
 def test_dry_run_prints_plan_and_writes_nothing(project, capsys):
     assert run(project, "--dry-run") == 0
-    assert "akit.toml" in capsys.readouterr().out
-    assert not (project / "akit.toml").exists()
+    assert "gatejigi.toml" in capsys.readouterr().out
+    assert not (project / "gatejigi.toml").exists()
 
 
 def test_apply_creates_files_and_lock(project):
     assert run(project, "--yes") == 0
-    assert (project / "akit.toml").is_file()
+    assert (project / "gatejigi.toml").is_file()
     assert (project / ".claude/skills/work/SKILL.md").is_file()
     assert os.access(project / ".git/hooks/pre-push", os.X_OK)
-    assert ".akit/" in (project / ".gitignore").read_text().splitlines()
-    lock = json.loads((project / "akit.lock").read_text())
-    assert lock["akit_version"] == "0.1.0"
+    assert ".gatejigi/" in (project / ".gitignore").read_text().splitlines()
+    lock = json.loads((project / "gatejigi.lock").read_text())
+    assert lock["gatejigi_version"] == "0.1.0"
     assert set(lock["files"]) == {".claude/skills/work/SKILL.md"}
-    assert lock["gitignore_lines"] == [".akit/"]
+    assert lock["gitignore_lines"] == [".gatejigi/"]
 
 
 def test_installed_skill_is_byte_identical_to_source(project):
-    from akit.resources import data_root
+    from gatejigi.resources import data_root
 
     run(project, "--yes")
     installed = (project / ".claude/skills/work/SKILL.md").read_bytes()
@@ -58,14 +58,14 @@ def test_second_run_changes_nothing(project, capsys):
 def test_gitignore_keeps_existing_lines(project):
     (project / ".gitignore").write_text("build/")
     run(project, "--yes")
-    assert (project / ".gitignore").read_text() == "build/\n.akit/\n"
+    assert (project / ".gitignore").read_text() == "build/\n.gatejigi/\n"
 
 
 def test_conflict_is_left_alone_and_reported(project, capsys):
     (project / ".git/hooks/pre-push").write_text("#!/bin/sh\necho mine\n")
     assert run(project, "--yes") == 0
     assert (project / ".git/hooks/pre-push").read_text() == "#!/bin/sh\necho mine\n"
-    assert "akit hook pre-push" in capsys.readouterr().out
+    assert "gatejigi hook pre-push" in capsys.readouterr().out
 
 
 def test_check_reports_drift(project, capsys):
@@ -79,20 +79,20 @@ def test_check_reports_drift(project, capsys):
 
 def test_check_without_lock_fails(project, capsys):
     assert run(project, "--check") == 1
-    assert "akit.lock 없음" in capsys.readouterr().err
+    assert "gatejigi.lock 없음" in capsys.readouterr().err
 
 
 def test_requires_yes_without_a_terminal(project, monkeypatch, capsys):
     monkeypatch.setattr("sys.stdin.isatty", lambda: False)
     assert run(project) == 1
     assert "--yes" in capsys.readouterr().err
-    assert not (project / "akit.toml").exists()
+    assert not (project / "gatejigi.toml").exists()
 
 
 def test_corrupt_lock_is_a_one_line_error(project, capsys):
-    (project / "akit.lock").write_text("{not json")
+    (project / "gatejigi.lock").write_text("{not json")
     assert run(project, "--yes") == 1
-    assert capsys.readouterr().err.startswith("오류: akit.lock 을 읽을 수 없음")
+    assert capsys.readouterr().err.startswith("오류: gatejigi.lock 을 읽을 수 없음")
 
 
 def test_refuses_to_write_through_symlink_outside_root(project, tmp_path_factory, capsys):
@@ -101,9 +101,9 @@ def test_refuses_to_write_through_symlink_outside_root(project, tmp_path_factory
     assert run(project, "--yes") == 1
     assert "프로젝트 밖 경로" in capsys.readouterr().err
     assert list(outside.iterdir()) == []
-    assert not (project / "akit.toml").exists()
+    assert not (project / "gatejigi.toml").exists()
 
 
 def test_safe_dest_rejects_parent_traversal(project):
-    with pytest.raises(AkitError):
+    with pytest.raises(GatejigiError):
         safe_dest(project, "../x")
