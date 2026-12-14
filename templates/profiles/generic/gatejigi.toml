@@ -5,10 +5,14 @@ profile = "{{profile}}"
 [project]
 base = "origin/main"
 
-# 검사 자리에 이 프로젝트의 명령을 채움. 예:
+# 검사 자리에 이 프로젝트의 명령을 채움. static 과 unit 이 비어 있으면 gate 가 실패함. 예:
 # [checks.static]
 # argv = ["<lint 명령>"]
 # timeout_sec = 120
+#
+# [checks.unit]
+# argv = ["<단위 테스트 명령>"]
+# timeout_sec = 300
 
 [risk]
 paths = ["**/auth/**", "**/security/**"]

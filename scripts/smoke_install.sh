@@ -35,6 +35,18 @@ for kind in empty sample; do
   esac
   echo "smoke: $kind ok"
 done
+# verify and gate on a project whose check slots were filled in.
+g="$work/gated"
+mkdir -p "$g"
+git init -q "$g"
+"$gatejigi" setup --root "$g" --host claude --yes >/dev/null
+printf '\n[checks.static]\nargv = ["true"]\n\n[checks.unit]\nargv = ["true"]\n' >> "$g/gatejigi.toml"
+"$gatejigi" gate --root "$g" | grep -q "gate: 실패"
+"$gatejigi" verify --root "$g" >/dev/null
+"$gatejigi" gate --root "$g" | grep -q "gate: 통과"
+echo "x" > "$g/new.txt"
+"$gatejigi" gate --root "$g" | grep -q "증거 없음"
+echo "smoke: gate ok"
 grep -q 'profile = "generic"' "$work/empty.toml"
 grep -q 'profile = "kotlin-gradle"' "$work/sample.toml"
 echo "smoke ok"

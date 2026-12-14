@@ -1,0 +1,137 @@
+import os
+import shutil
+import stat
+
+import pytest
+from helpers import commit, py, run
+
+from gatejigi.cli import main
+
+OK = py("pass")
+FAIL = py("import sys; print('테스트 실패 출력'); sys.exit(1)")
+
+
+def write_config(root, unit=OK):
+    (root / "gatejigi.toml").write_text(
+        '[project]\nbase = "main"\n'
+        f"[checks.static]\nargv = {OK}\n[checks.unit]\nargv = {unit}\n"
+        f"[checks.secrets]\nargv = {OK}\n"
+    )
+    (root / ".gitignore").write_text(".gatejigi/\n")
+
+
+@pytest.fixture
+def repo(project):
+    run(project, "checkout", "-q", "-b", "main")
+    write_config(project)
+    commit(project)
+    return project
+
+
+def fake_scanner(directory, exit_code):
+    directory.mkdir(parents=True, exist_ok=True)
+    path = directory / "gitleaks"
+    path.write_text(f"#!/bin/sh\necho 'finding: REDACTED'\nexit {exit_code}\n")
+    path.chmod(path.stat().st_mode | stat.S_IXUSR)
+    return directory
+
+
+def test_verify_then_gate_pass_end_to_end(repo, capsys):
+    (repo / "a.py").write_text("x = 1\n")
+    assert main(["verify", "--root", str(repo)]) == 0
+    out = capsys.readouterr().out
+    assert "[passed] unit" in out and "[passed] conflicts" in out
+    assert main(["gate", "--root", str(repo)]) == 0
+    assert capsys.readouterr().out.splitlines()[0] == "gate: 통과"
+    assert len((repo / ".gatejigi/runs.jsonl").read_text().splitlines()) == 1
+
+
+def test_gate_without_verify_exits_1_and_tells_what_to_run(repo, capsys):
+    assert main(["gate", "--root", str(repo)]) == 1
+    out = capsys.readouterr().out
+    assert out.splitlines()[0] == "gate: 실패" and "gatejigi verify 실행" in out
+
+
+def test_verify_exits_1_when_a_check_fails_and_prints_log_path(repo, capsys):
+    write_config(repo, unit=FAIL)
+    commit(repo)
+    assert main(["verify", "--root", str(repo)]) == 1
+    out = capsys.readouterr().out
+    assert "[failed] unit" in out and ".gatejigi/logs/" in out
+    assert "테스트 실패 출력" not in out
+
+
+def test_verify_only_runs_the_named_check(repo, capsys):
+    assert main(["verify", "--root", str(repo), "--only", "unit"]) == 0
+    out = capsys.readouterr().out
+    assert "[passed] unit" in out and "static" not in out
+
+
+def test_pre_push_hook_is_the_gate(repo, capsys):
+    assert main(["hook", "pre-push", "--root", str(repo)]) == 1
+    assert main(["verify", "--root", str(repo)]) == 0
+    capsys.readouterr()
+    assert main(["hook", "pre-push", "--root", str(repo)]) == 0
+    assert "gate: 통과" in capsys.readouterr().out
+
+
+def test_pre_commit_blocks_on_scanner_failure(repo, tmp_path_factory, monkeypatch, capsys):
+    bin_dir = fake_scanner(tmp_path_factory.mktemp("bin"), 1)
+    monkeypatch.setenv("PATH", f"{bin_dir}{os.pathsep}{os.environ['PATH']}")
+    assert main(["hook", "pre-commit", "--root", str(repo)]) == 1
+    err = capsys.readouterr().err
+    assert "finding: REDACTED" in err and "비밀 스캔 실패" in err
+
+
+def test_pre_commit_passes_when_scanner_is_clean(repo, tmp_path_factory, monkeypatch):
+    bin_dir = fake_scanner(tmp_path_factory.mktemp("bin"), 0)
+    monkeypatch.setenv("PATH", f"{bin_dir}{os.pathsep}{os.environ['PATH']}")
+    assert main(["hook", "pre-commit", "--root", str(repo)]) == 0
+
+
+def test_pre_commit_warns_and_allows_when_scanner_missing(
+    repo, tmp_path_factory, monkeypatch, capsys
+):
+    only_git = tmp_path_factory.mktemp("onlygit")
+    (only_git / "git").symlink_to(shutil.which("git"))
+    monkeypatch.setenv("PATH", str(only_git))
+    assert main(["hook", "pre-commit", "--root", str(repo)]) == 0
+    assert "비밀 스캔을 실행하지 못함" in capsys.readouterr().err
+
+
+def test_hook_ci_uses_base_and_branch_from_environment(repo, monkeypatch, capsys):
+    run(repo, "update-ref", "refs/remotes/origin/release", "HEAD")
+    (repo / "src.py").write_text("a = 1\n" * 80)
+    monkeypatch.setenv("GITHUB_BASE_REF", "release")
+    monkeypatch.setenv("GITHUB_HEAD_REF", "fix/login")
+    monkeypatch.delenv("GITHUB_STEP_SUMMARY", raising=False)
+    assert main(["hook", "ci", "--root", str(repo)]) == 1
+    assert "docs/work/fix/login/WORK.md" in capsys.readouterr().out
+
+
+def test_hook_ci_fails_when_base_is_missing(repo, monkeypatch, capsys):
+    monkeypatch.setenv("GITHUB_BASE_REF", "gone")
+    monkeypatch.delenv("GITHUB_HEAD_REF", raising=False)
+    assert main(["hook", "ci", "--root", str(repo)]) == 1
+    assert "fetch-depth" in capsys.readouterr().out
+
+
+def test_hook_ci_writes_step_summary(repo, tmp_path_factory, monkeypatch):
+    summary = tmp_path_factory.mktemp("summary") / "summary.md"
+    monkeypatch.delenv("GITHUB_BASE_REF", raising=False)
+    monkeypatch.delenv("GITHUB_HEAD_REF", raising=False)
+    monkeypatch.setenv("GITHUB_STEP_SUMMARY", str(summary))
+    assert main(["hook", "ci", "--root", str(repo)]) == 0
+    assert "gate: 통과" in summary.read_text()
+
+
+@pytest.mark.parametrize("command", [["verify"], ["gate"], ["hook", "pre-push"]])
+def test_not_a_git_repository_is_one_line_error_exit_1(tmp_path, command, capsys):
+    assert main([*command, "--root", str(tmp_path)]) == 1
+    err = capsys.readouterr().err.strip()
+    assert err.startswith("오류: git 저장소 아님") and "\n" not in err
+
+
+def test_missing_config_is_one_line_error(project, capsys):
+    assert main(["verify", "--root", str(project)]) == 1
+    assert "gatejigi setup" in capsys.readouterr().err

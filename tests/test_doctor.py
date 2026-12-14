@@ -83,3 +83,11 @@ def test_architecture_doc_is_recognized(project):
     setup(project)
     (project / "ARCHITECTURE.md").write_text("# 구조\n")
     assert levels(run_doctor(project, which=every))["architecture"] == "ok"
+
+
+def test_doctor_reports_missing_scanner(project):
+    setup(project)
+    missing = {f.check: f for f in run_doctor(project, which=lambda name: None)}
+    assert missing["scanner"].level == "warn" and "비밀 스캔" in missing["scanner"].message
+    present = {f.check: f for f in run_doctor(project, which=lambda name: f"/bin/{name}")}
+    assert present["scanner"].level == "ok"

@@ -57,6 +57,13 @@ def test_core_and_skills_are_stack_neutral():
     assert rel(p for p in files if pat.search(text_of(p))) == []
 
 
+def test_no_scanner_names_in_source():
+    # External tool commands are data under templates/, never code.
+    pat = re.compile(r"\b(gitleaks|semgrep|trivy|osv-scanner|zizmor)\b", re.I)
+    files = (ROOT / "src/gatejigi").rglob("*.py")
+    assert rel(p for p in files if pat.search(text_of(p))) == []
+
+
 HOST_TERMS = r"\b(TodoWrite|AskUserQuestion|ExitPlanMode|PreToolUse|composer|Bugbot)\b|/compact\b"
 
 

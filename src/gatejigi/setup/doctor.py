@@ -6,6 +6,7 @@ from pathlib import Path
 from typing import Literal
 
 from gatejigi import __version__
+from gatejigi.core.config import parse_config
 from gatejigi.hosts import HOSTS, detect_hosts
 from gatejigi.setup.apply import check
 from gatejigi.setup.detect import custom_hooks_path, load_profiles
@@ -96,6 +97,14 @@ def _tools(config: dict, which: Callable[[str], str | None]) -> Finding:
     return Finding("ok", "tools", ", ".join(profile.tools) or "필요한 도구 없음")
 
 
+def _scanner(which: Callable[[str], str | None]) -> Finding:
+    tool = parse_config("").checks["secrets"].argv[0]
+    if which(tool):
+        return Finding("ok", "scanner", tool)
+    message = f"{tool} 없음: 비밀 스캔이 실행되지 않음 (설치 후 다시 실행, CI 에서는 실패)"
+    return Finding("warn", "scanner", message)
+
+
 def _architecture(root: Path, config: dict) -> Finding:
     section = config.get("architecture")
     doc = section.get("doc") if isinstance(section, dict) else None
@@ -111,6 +120,7 @@ def run_doctor(root: Path, *, which: Callable[[str], str | None] = shutil.which)
     findings.append(_git_hooks(root))
     findings.append(_hosts(which))
     findings.append(_tools(config, which))
+    findings.append(_scanner(which))
     findings.append(_architecture(root, config))
     return findings
 

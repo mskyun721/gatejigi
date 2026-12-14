@@ -35,6 +35,50 @@ gatejigi setup
 
 적용 후 상태는 `gatejigi doctor` 로 점검한다.
 
+## 검사와 판정
+
+```bash
+gatejigi verify   # 검사를 실행하고 증거를 남김
+gatejigi gate     # 증거로 통과 여부를 판정
+```
+
+- 검사 명령은 `gatejigi.toml` 의 `[checks.<이름>]` 에 `argv` 배열로 정의한다. `static` 과 `unit` 은 필수 자리이며 비어 있으면 실패한다.
+- 정의한 검사 외에 비밀 스캔(`secrets`)과 충돌 표시 검사(`conflicts`)가 항상 실행된다. 비밀 스캔은 끌 수 없다.
+- 증거는 `.gatejigi/evidence/<작업 트리 해시>.json` 에 남는다. 커밋하지 않은 상태에서도 동작하고, 파일을 고치면 증거가 무효가 되어 다시 `verify` 해야 한다.
+- 판정 기준(`gatejigi.toml`)은 `project.base` revision 에서 읽는다. 같은 변경에서 기준을 고쳐도 이전 기준으로 판정된다.
+- `gate` 는 실패 항목과 다시 실행할 명령을 출력한다. "사람 확인 필요" 항목은 실패가 아니며, PR 검토자가 확인할 목록이다.
+- 실행하지 못한 검사는 통과가 아니다. 비밀 스캐너가 없으면 로컬에서는 경고, CI 에서는 실패한다.
+
+| 시점 | 실행되는 것 |
+|---|---|
+| 커밋 전 (`pre-commit`) | 스테이징된 변경의 비밀 스캔 |
+| push 전 (`pre-push`) | `gatejigi gate` |
+| CI | `gatejigi verify` 후 `gatejigi gate` |
+
+### 작업 문서
+
+- 브랜치 이름 `<type>/<name>` 이 `docs/work/<type>/<name>/WORK.md` 를 가리킨다. `<type>` 은 `fix`, `feat`, `refactor`, `chore`.
+- 위험 경로(`gatejigi.toml` 의 `risk.paths`)를 건드리지 않고 로직 변경이 50줄 이하이면 문서 없이 통과한다. `chore` 는 문서가 없다.
+- 위험 경로를 바꾸면 문서의 `risk` 가 `high` 여야 한다.
+
+```markdown
+---
+type: fix
+risk: low            # low | high
+risk_reason:         # high 일 때 필수
+base: origin/main
+---
+## 목표
+## 범위 / 비범위
+## 완료 조건
+## 결정
+## 결과
+```
+
+### 비밀 스캐너
+
+비밀 스캔은 [gitleaks](https://github.com/gitleaks/gitleaks) 를 쓴다. 로컬에는 직접 설치한다(macOS: `brew install gitleaks`). CI workflow 는 고정된 버전을 체크섬 확인 후 설치한다.
+
 ## 되돌리기
 
 ```bash
@@ -52,8 +96,8 @@ gatejigi uninstall
 | `gatejigi uninstall` | setup 이 쓴 관리 파일을 제거 | 사용 가능 |
 | `gatejigi hook` | git hook 과 CI 가 부르는 진입점 | 사용 가능 |
 | `gatejigi update` | 관리 파일을 새 버전으로 갱신 | 준비 중 |
-| `gatejigi verify` | 검사를 실행하고 증거를 기록 | 준비 중 |
-| `gatejigi gate` | 증거로 통과 여부를 판정 | 준비 중 |
+| `gatejigi verify` | 검사를 실행하고 증거를 기록 | 사용 가능 |
+| `gatejigi gate` | 증거로 통과 여부를 판정 | 사용 가능 |
 | `gatejigi skill` | 스킬 점검 (skill vet) | 준비 중 |
 | `gatejigi eval` | 스킬 변경 실험과 호스트 스모크 | 준비 중 |
 | `gatejigi usage` | 토큰·비용 사용량 조회 | 준비 중 |

@@ -1,0 +1,63 @@
+import re
+from dataclasses import dataclass
+
+from gatejigi.errors import GatejigiError
+
+WORK_TYPES = ("fix", "feat", "refactor", "chore")
+WORK_FIELDS = ("type", "risk", "risk_reason", "base")
+RISK_LEVELS = ("low", "high")
+_BRANCH = re.compile(r"^(?P<type>[a-z]+)/(?P<name>[A-Za-z0-9][A-Za-z0-9._-]*)$")
+
+
+@dataclass(frozen=True)
+class WorkDoc:
+    type: str
+    risk: str
+    risk_reason: str
+    base: str
+
+
+def work_key(branch: str | None) -> tuple[str, str] | None:
+    """A branch named <type>/<name> points at docs/work/<type>/<name>/WORK.md."""
+    match = _BRANCH.match(branch or "")
+    if not match or match["type"] not in WORK_TYPES:
+        return None
+    return match["type"], match["name"]
+
+
+def workdoc_path(key: tuple[str, str]) -> str:
+    return f"docs/work/{key[0]}/{key[1]}/WORK.md"
+
+
+def _front_matter(text: str) -> dict[str, str]:
+    lines = text.splitlines()
+    if not lines or lines[0].strip() != "---":
+        raise GatejigiError("WORK.md 에 front-matter 없음")
+    fields: dict[str, str] = {}
+    for line in lines[1:]:
+        if line.strip() == "---":
+            return fields
+        body = line.split("#", 1)[0].strip()
+        if not body:
+            continue
+        key, sep, value = body.partition(":")
+        if not sep:
+            raise GatejigiError(f"WORK.md front-matter 형식 오류: {line.strip()}")
+        fields[key.strip()] = value.strip().strip("\"'")
+    raise GatejigiError("WORK.md front-matter 가 닫히지 않음")
+
+
+def parse_workdoc(text: str) -> WorkDoc:
+    fields = _front_matter(text)
+    extra = sorted(set(fields) - set(WORK_FIELDS))
+    if extra:
+        raise GatejigiError(f"WORK.md front-matter 에 허용되지 않는 필드: {', '.join(extra)}")
+    if fields.get("type") not in WORK_TYPES:
+        raise GatejigiError(f"WORK.md 의 type 은 {', '.join(WORK_TYPES)} 중 하나")
+    risk = fields.get("risk", "")
+    if risk not in RISK_LEVELS:
+        raise GatejigiError("WORK.md 의 risk 는 low 또는 high")
+    reason = fields.get("risk_reason", "")
+    if risk == "high" and not reason:
+        raise GatejigiError("WORK.md 의 risk: high 에는 risk_reason 필요")
+    return WorkDoc(type=fields["type"], risk=risk, risk_reason=reason, base=fields.get("base", ""))

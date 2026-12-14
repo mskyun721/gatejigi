@@ -3,10 +3,9 @@ import json
 from dataclasses import dataclass, field
 from pathlib import Path
 
+from gatejigi.core.config import LOCK_NAME
 from gatejigi.errors import GatejigiError
 from gatejigi.setup.paths import safe_dest
-
-LOCK_NAME = "gatejigi.lock"
 
 
 @dataclass(frozen=True)

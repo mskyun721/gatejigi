@@ -27,11 +27,6 @@ def test_all_designed_commands_exist():
     }  # fmt: skip
 
 
-@pytest.mark.parametrize("stage", ["pre-commit", "pre-push", "ci"])
-def test_hook_is_a_noop_in_p0(stage, capsys):
-    assert main(["hook", stage]) == 0
-
-
 def test_gatejigi_error_becomes_one_line_and_exit_1(monkeypatch, capsys):
     from gatejigi import cli
     from gatejigi.errors import GatejigiError

@@ -170,3 +170,15 @@ paths = ["**/auth/**", "**/security/**", "**/db/migration/**"]
 - 증거 JSON 스키마의 세부 필드명
 - hook 이 명령 문자열에서 push·PR 을 식별하는 방법 (기존 `platform_hook.py` 의 파서 재사용 가능)
 - CI workflow 의 job 분할
+
+## 9. 구현 결정 (P0.5)
+
+- 증거 JSON: `schema`, `tree`, `gatejigi_version`, `checks.<id>` 에 `status`, `command_hash`, `duration_ms`, `summary`, `log`, `note`
+- tree 해시: 임시 index 를 HEAD 에서 시작해 `git add -A` 후 `write-tree`. `.gatejigi/` 는 항상 제외. 실제 index 는 복사하지 않음(같은 초 안에 다시 쓴 파일을 놓침)
+- base 에 `gatejigi.toml` 이 없으면(첫 도입) 현재 파일로 판정하고 사람 확인 항목으로 출력. base 를 찾을 수 없으면 로컬은 같은 취급, CI 는 실패
+- 검사가 작업 트리를 바꾸면 증거를 쓰지 않고 실패
+- 비밀 스캔 대상은 무시 파일을 뺀 작업 트리 스냅샷. 명령은 `templates/defaults/checks.toml`
+- `gatejigi.toml` 에 정의된 검사는 전부 필수. 조건부 필수, 유형 교차 검사, 격리 목록은 이후 단계
+- 사람 확인 필요 항목은 gate 종료 코드에 영향을 주지 않음. CI 에서는 실행 요약에 기록
+- 로직 변경 줄 수는 `*.md`, `docs/` 아래, `gatejigi.toml`, `gatejigi.lock`, setup 이 설치한 뒤 수정되지 않은 관리 파일을 뺀 추가·삭제 줄의 합. 테스트 파일 구분은 프로필 패턴이 생기는 P1 에서 반영
+- `WORK.md` 의 `base` 필드는 형식만 검사. 비교 기준은 `--base`, CI 환경 값, `gatejigi.toml` 의 `project.base` 순

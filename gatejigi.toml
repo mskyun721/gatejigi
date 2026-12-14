@@ -1,0 +1,21 @@
+[gatejigi]
+version = "0.1.0"
+profile = "generic"
+
+[project]
+base = "origin/main"
+
+[checks.static]
+argv = ["uv", "run", "ruff", "check", "."]
+timeout_sec = 120
+
+[checks.format]
+argv = ["uv", "run", "ruff", "format", "--check", "."]
+timeout_sec = 120
+
+[checks.unit]
+argv = ["uv", "run", "pytest", "-q"]
+timeout_sec = 300
+
+[risk]
+paths = ["src/gatejigi/core/**", "templates/githooks/**", "templates/ci/**"]

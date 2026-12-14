@@ -1,0 +1,17 @@
+# 모든 프로젝트에 적용되는 검사의 기본 명령. {tree} 는 작업 트리 스냅샷 경로로 바뀜.
+[checks.secrets]
+argv = ["gitleaks", "dir", "--no-banner", "--redact", "{tree}"]
+staged_argv = ["gitleaks", "git", "--pre-commit", "--staged", "--no-banner", "--redact", "."]
+timeout_sec = 300
+
+# 바뀌면 사람 확인이 필요한 판정 기준·CI 파일. gatejigi.toml 은 따로 다룸.
+[criteria]
+paths = [
+    "CODEOWNERS",
+    ".github/CODEOWNERS",
+    "docs/CODEOWNERS",
+    "THREAT-MODEL.md",
+    ".gitleaks.toml",
+    ".gitleaksignore",
+    ".github/workflows/**",
+]
