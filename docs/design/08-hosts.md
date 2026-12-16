@@ -59,7 +59,7 @@ date: 2026-12-12
 |---|---|---|---|---|
 | 스킬(`SKILL.md`) | 지원 (`.claude/skills`) | 지원 (`.agents/skills`) | 확인 필요 (`.gemini/skills` 잠정) | 지원 (`.github/skills`) |
 | `AGENTS.md` 로드 | `CLAUDE.md` 경유 | 지원 | `GEMINI.md` 경유 | 지원 |
-| guard hook | 지원 | 확인 필요 | 미지원 | Claude 설정의 PreToolUse 실행 |
+| guard hook | 지원 | 확인 필요 | 미지원 | 지원 (Claude 설정의 PreToolUse 실행, 신뢰한 폴더) |
 | subagent 분리 (`verifier`, `attacker`) | 지원 | 확인 필요 | 확인 필요 | 에이전트 정의 지원 |
 | 내장 평가 | `claude plugin eval` | 없음 | 없음 | 없음 |
 | 사용량 자동 기록 | 지원 | 세션 기록에서 추출 | 미지원 | 미지원 |
@@ -71,6 +71,10 @@ date: 2026-12-12
   - Gemini CLI 0.70.0: 확인하지 못함. 신뢰하지 않은 폴더에서는 프로젝트 스킬을 읽지 않아 `gemini skills list` 에 나타나지 않음. 폴더 신뢰 설정은 사용자 설정이라 바꾸지 않음
   - Claude Code 2.1.332: `.claude/skills` 는 문서화된 프로젝트 스킬 위치. `claude plugin validate` 통과
   - Copilot 이 세 위치를 모두 읽으므로 여러 호스트용으로 설치하면 같은 스킬이 여러 위치에 놓임. 목록에는 한 번만 표시됨
+- guard hook 행의 확인 기록 (2026-12-16, 임시 저장소에 `gatejigi setup` 후 각 CLI 의 비대화 실행으로 확인)
+  - Claude Code 2.1.332: `.claude/settings.json` 의 hook 이 실행되어 비밀 파일을 읽는 명령이 거부됨
+  - Copilot CLI 1.0.102: `--trust-folder` 로 실행하면 `.claude/settings.json` 의 hook 이 실행되어 비밀 파일을 읽는 명령, 파일 보기, 파일 생성이 거부됨. 신뢰하지 않은 폴더에서는 프로젝트 hook 이 실행되지 않음
+  - Copilot CLI 가 보내는 입력: Claude 도구 이름(`Bash`, `Read`, `Edit`, `Write`)과 `tool_input`. 파일 경로는 `path`, 수정 내용은 `old_str`·`new_str`, 생성 내용은 `file_text`
 - "확인 필요"는 직접 확인하지 않은 항목. P0 에서 각 CLI 의 현재 버전으로 확인해 표를 확정
 - 스킬을 읽지 못하는 호스트가 있으면 그 호스트는 `AGENTS.md` 에 playbook 경로를 적어 직접 읽게 하는 방식으로 대체
 

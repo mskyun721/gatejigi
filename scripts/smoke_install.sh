@@ -47,6 +47,13 @@ printf '\n[checks.static]\nargv = ["true"]\n\n[checks.unit]\nargv = ["true"]\n' 
 echo "x" > "$g/new.txt"
 "$gatejigi" gate --root "$g" | grep -q "증거 없음"
 echo "smoke: gate ok"
+# guard hook: the registered settings exist and the entry point refuses a secret read.
+[ -f "$g/.claude/settings.json" ]
+payload=$(printf '{"tool_input": {"command": "cat .env"}, "cwd": "%s"}' "$g")
+printf '%s' "$payload" | "$gatejigi" hook guard --host claude | grep -q '"permissionDecision": "deny"'
+payload=$(printf '{"tool_input": {"command": "ls"}, "cwd": "%s"}' "$g")
+[ -z "$(printf '%s' "$payload" | "$gatejigi" hook guard --host claude)" ]
+echo "smoke: guard ok"
 grep -q 'profile = "generic"' "$work/empty.toml"
 grep -q 'profile = "kotlin-gradle"' "$work/sample.toml"
 echo "smoke ok"

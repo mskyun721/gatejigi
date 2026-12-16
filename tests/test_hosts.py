@@ -28,6 +28,14 @@ def test_resolve_prefers_request_and_rejects_unknown():
         resolve_hosts(["cursor"], [])
 
 
+def test_guard_hosts_share_one_settings_file():
+    from gatejigi.hosts import guard_hosts
+
+    assert guard_hosts() == ("claude", "copilot")
+    assert HOSTS["claude"].guard is HOSTS["copilot"].guard
+    assert all(HOSTS[name].guard_note for name in ("codex", "gemini"))
+
+
 def test_verified_hosts_have_confirmed_paths():
     confirmed = {name: spec.skills_dir for name, spec in HOSTS.items() if spec.verified}
     assert confirmed == {

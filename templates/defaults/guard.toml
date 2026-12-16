@@ -1,0 +1,321 @@
+# guard hook 의 기본 규칙. 프로젝트는 gatejigi.toml 의 [guard] 로 규칙을 더할 수만 있음.
+
+[files]
+# 읽기·쓰기를 거부하는 비밀 파일. '/' 가 없으면 파일 이름, 있으면 경로 끝과 비교.
+secret = [
+    ".env",
+    ".env.*",
+    "?*.env",
+    "?*.pem",
+    "?*.key",
+    "?*.p12",
+    "?*.pfx",
+    "?*.jks",
+    "?*.keystore",
+    "id_rsa",
+    "id_dsa",
+    "id_ecdsa",
+    "id_ed25519",
+    ".netrc",
+    ".pgpass",
+    ".pypirc",
+    "credentials",
+    ".git-credentials",
+    "*credentials*.json",
+    "service-account*.json",
+    ".docker/config.json",
+    ".kube/config",
+]
+secret_except = ["*.example", "*.sample", "*.template", "*.dist", "*.pub"]
+# 수정할 때 사용자 확인이 필요한 파일. 프로젝트 최상위 기준 경로.
+# templates/defaults/checks.toml 의 [criteria] paths 가 여기에 더해짐.
+protected = [
+    "gatejigi.toml",
+    "gatejigi.lock",
+    "vendor/skills.lock",
+    ".git/hooks/**",
+    ".githooks/**",
+    ".husky/**",
+    ".claude/settings.json",
+    ".claude/settings.local.json",
+    ".claude/hooks/**",
+]
+
+[commands]
+# 명령 앞에 붙는 실행 도구. 건너뛰고 그 뒤의 명령을 판별.
+# 셸 예약어도 여기에 둠.
+wrappers = [
+    "sudo", "doas", "env", "command", "exec", "time", "timeout", "nohup", "nice", "xargs", "builtin",
+    "{", "!", "if", "then", "else", "elif", "do", "while", "until",
+]
+shells = ["sh", "bash", "zsh", "dash", "ksh", "fish"]
+interpreters = ["python", "python3", "node", "ruby", "perl", "php", "deno", "bun"]
+downloaders = ["curl", "wget"]
+# '<프로그램> -m <모듈>' 형태로 다른 도구를 실행하는 것.
+module_runners = ["python", "python3"]
+# 파일 이름만 다루고 내용을 읽지 않는 명령. 비밀 파일 이름이 인자로 와도 거부하지 않음.
+# git 에 넘긴 비밀 파일은 커밋 전 비밀 스캔이 다룸.
+name_only = ["echo", "printf", "test", "[", "[[", "ls", "stat", "find", "git", "gh"]
+# 첫 인자가 파일이 아니라 검색 패턴·스크립트인 명령.
+pattern_first = ["grep", "egrep", "fgrep", "rg", "ag", "sed", "awk", "jq", "yq"]
+# 보호 대상 파일이 인자로 와도 수정으로 보지 않는 명령.
+readers = [
+    "cat", "less", "more", "head", "tail", "grep", "rg", "ag", "ls", "wc", "diff", "stat",
+    "file", "bat", "echo", "printf", "test", "[", "find", "git", "gatejigi", "jq", "yq",
+    "sha256sum", "shasum", "md5sum", "cksum", "tree", "realpath", "readlink", "basename", "dirname",
+    "awk", "sort", "uniq", "cut", "nl", "od", "xxd", "strings",
+]
+
+# 실행 도구 뒤에 건너뛸 인자 수 (timeout 의 시간 값).
+[commands.wrapper_skip]
+timeout = 1
+
+# '<도구> <하위 명령> <실제 명령>' 형태의 실행 도구.
+[commands.wrapper_subcommands]
+uv = ["run"]
+poetry = ["run"]
+pipenv = ["run"]
+bundle = ["exec"]
+npm = ["exec"]
+pnpm = ["exec"]
+
+# 값이 따라오는 옵션. 하위 명령을 찾을 때 옵션과 그 값을 건너뜀.
+[commands.value_flags]
+sudo = ["-u", "-g", "-h", "-p", "-C", "-D", "-R", "-T", "-U", "--user", "--group"]
+doas = ["-u", "-C"]
+env = ["-u", "-C", "-S", "--unset", "--chdir"]
+nice = ["-n", "--adjustment"]
+xargs = ["-n", "-I", "-L", "-P", "-d", "-s", "-E"]
+timeout = ["-s", "-k", "--signal", "--kill-after"]
+git = ["-C", "-c", "--git-dir", "--work-tree", "--namespace", "--exec-path"]
+gh = ["-R", "--repo"]
+kubectl = ["-n", "--namespace", "--context", "--kubeconfig"]
+helm = ["-n", "--namespace", "--kube-context", "--kubeconfig"]
+terraform = ["-chdir"]
+docker = ["-H", "--host", "--context", "--config"]
+pip = ["-r", "--requirement", "-c", "--constraint", "-e", "--editable", "-i", "--index-url", "--extra-index-url", "-t", "--target", "--python"]
+pip3 = ["-r", "--requirement", "-c", "--constraint", "-e", "--editable", "-i", "--index-url", "--extra-index-url", "-t", "--target", "--python"]
+uv = ["-r", "--requirement", "-c", "--constraint", "-e", "--editable", "-p", "--python", "--index-url", "--extra-index-url", "--directory", "--project", "--group", "--extra", "--with", "--with-requirements"]
+npm = ["--prefix", "-w", "--workspace", "--registry"]
+pnpm = ["-C", "--dir", "--filter", "--registry"]
+yarn = ["--cwd", "--registry"]
+
+# 규칙: program 과 args(맨 앞 하위 명령)가 맞고, tokens 의 정규식마다 맞는 인자가 있고,
+# text 가 명령 전체에 맞으면 적용. unpinned 는 남은 인자 중 이 정규식이 없는 것이 있을 때만 적용.
+# action: deny(거부) | ask(사용자 확인) | gate(gate 실행 후 사용자 확인)
+
+[[rule]]
+id = "push"
+action = "gate"
+reason = "원격으로 push"
+program = ["git"]
+args = [["push"]]
+
+[[rule]]
+id = "pr"
+action = "gate"
+reason = "PR 생성·병합"
+program = ["gh"]
+args = [["pr", "create"], ["pr", "merge"]]
+
+[[rule]]
+id = "release"
+action = "gate"
+reason = "릴리스·배포 실행"
+program = ["gh"]
+args = [["release", "create"], ["workflow", "run"]]
+
+[[rule]]
+id = "deploy-cluster"
+action = "gate"
+reason = "배포 명령"
+program = ["kubectl"]
+args = [["apply"], ["replace"], ["patch"], ["set"], ["scale"], ["rollout", "restart"], ["rollout", "undo"]]
+
+[[rule]]
+id = "deploy-chart"
+action = "gate"
+reason = "배포 명령"
+program = ["helm"]
+args = [["install"], ["upgrade"], ["rollback"]]
+
+[[rule]]
+id = "deploy-infra"
+action = "gate"
+reason = "배포 명령"
+program = ["terraform", "tofu", "pulumi"]
+args = [["apply"], ["up"]]
+
+[[rule]]
+id = "deploy-image"
+action = "gate"
+reason = "이미지 push"
+program = ["docker", "podman"]
+args = [["push"], ["image", "push"]]
+
+[[rule]]
+id = "publish-package"
+action = "gate"
+reason = "패키지 게시"
+program = ["npm", "pnpm", "yarn", "cargo", "uv", "twine", "gem", "poetry"]
+args = [["publish"], ["upload"], ["push"]]
+
+[[rule]]
+id = "force-push"
+action = "ask"
+reason = "강제 push 또는 원격 브랜치 삭제"
+program = ["git"]
+args = [["push"]]
+tokens = ['^(-[A-Za-z]*[fd][A-Za-z]*|--force.*|--delete|--mirror|--prune|\+.+|:.+)$']
+
+[[rule]]
+id = "history-rewrite"
+action = "ask"
+reason = "이력 재작성"
+program = ["git"]
+args = [["filter-branch"], ["filter-repo"], ["replace"]]
+
+[[rule]]
+id = "rebase"
+action = "ask"
+reason = "이력 재작성"
+program = ["git"]
+args = [["rebase"]]
+text = '^(?!.*\s--(continue|abort|skip|quit)\b)'
+
+[[rule]]
+id = "amend"
+action = "ask"
+reason = "이력 재작성 (커밋 수정)"
+program = ["git"]
+args = [["commit"]]
+tokens = ['^--amend$']
+
+[[rule]]
+id = "hard-reset"
+action = "ask"
+reason = "작업 내용을 버리는 reset"
+program = ["git"]
+args = [["reset"]]
+tokens = ['^--(hard|merge|keep)$']
+
+[[rule]]
+id = "discard-changes"
+action = "ask"
+reason = "작업 내용 삭제"
+program = ["git"]
+args = [["clean"], ["stash", "drop"], ["stash", "clear"], ["reflog", "expire"], ["reflog", "delete"], ["update-ref"], ["gc"], ["prune"]]
+
+[[rule]]
+id = "discard-files"
+action = "ask"
+reason = "커밋하지 않은 변경을 되돌림"
+program = ["git"]
+args = [["checkout"]]
+tokens = ['^(--|\.|-f|--force)$']
+
+[[rule]]
+id = "restore-files"
+action = "ask"
+reason = "커밋하지 않은 변경을 되돌림"
+program = ["git"]
+args = [["restore"]]
+text = '^(?!.*\s(--staged|-S)\b(?!.*\s(--worktree|-W)\b))'
+
+[[rule]]
+id = "delete-branch"
+action = "ask"
+reason = "브랜치·태그·worktree 삭제"
+program = ["git"]
+args = [["branch"], ["tag"], ["worktree", "remove"], ["remote", "remove"], ["remote", "rm"]]
+tokens = ['^(-[A-Za-z]*[dD][A-Za-z]*|--delete|remove|rm)$']
+
+[[rule]]
+id = "delete-remote-resource"
+action = "ask"
+reason = "원격 자원 삭제"
+program = ["gh"]
+args = [["repo", "delete"], ["release", "delete"], ["pr", "close"], ["issue", "delete"], ["secret", "delete"], ["api"]]
+tokens = ['^(delete|close|DELETE|-XDELETE|--method=DELETE)$']
+
+[[rule]]
+id = "delete-cluster-resource"
+action = "ask"
+reason = "배포된 자원 삭제"
+program = ["kubectl", "helm", "terraform", "tofu", "pulumi", "docker", "podman"]
+args = [["delete"], ["uninstall"], ["destroy"], ["system", "prune"], ["volume", "rm"], ["volume", "prune"]]
+
+[[rule]]
+id = "delete-tree"
+action = "ask"
+reason = "넓은 범위의 재귀 삭제"
+program = ["rm"]
+tokens = ['^(-[A-Za-z]*[rR][A-Za-z]*|--recursive)$', '^(/|/\*|~|~/|~/\*|\.|\./|\./\*|\.\.|\.\./|\*|\.git|\.git/|\$HOME|\$\{HOME\}|\$HOME/)$']
+
+[[rule]]
+id = "delete-data"
+action = "ask"
+reason = "데이터 삭제 쿼리"
+program = ["psql", "mysql", "mariadb", "sqlite3", "sqlcmd", "clickhouse-client", "duckdb", "mongosh", "redis-cli"]
+text = '(?i)\b(drop\s+(table|database|schema|index|collection)|truncate\b|delete\s+from|dropDatabase|flushall|flushdb)'
+
+[[rule]]
+id = "skip-hooks"
+action = "ask"
+reason = "git hook 우회"
+program = ["git"]
+tokens = ['^(--no-verify|core\.hooksPath(=.*)?)$']
+
+[[rule]]
+id = "skip-hooks-short"
+action = "ask"
+reason = "git hook 우회"
+program = ["git"]
+args = [["commit"]]
+tokens = ['^-(?!u)[A-Za-z]*n[A-Za-z]*$']
+
+[[rule]]
+id = "install-global"
+action = "ask"
+reason = "전역 패키지 설치"
+program = ["npm", "pnpm", "yarn", "bun"]
+args = [["install"], ["i"], ["add"], ["global", "add"]]
+tokens = ['^(-g|--global|global)$']
+
+[[rule]]
+id = "install-system"
+action = "ask"
+reason = "시스템·전역 패키지 설치"
+program = ["brew", "apt", "apt-get", "dnf", "yum", "pacman", "apk", "pipx", "gem", "cargo"]
+args = [["install"], ["add"]]
+
+[[rule]]
+id = "install-remote-tool"
+action = "ask"
+reason = "버전을 고정하지 않은 도구 설치"
+program = ["go"]
+args = [["install"]]
+unpinned = '@v?[0-9]'
+
+[[rule]]
+id = "install-tool"
+action = "ask"
+reason = "전역 도구 설치"
+program = ["uv"]
+args = [["tool", "install"], ["tool", "upgrade"]]
+
+[[rule]]
+id = "install-unpinned-js"
+action = "ask"
+reason = "버전을 고정하지 않은 패키지 설치"
+program = ["npm", "pnpm", "yarn", "bun"]
+args = [["install"], ["i"], ["add"]]
+unpinned = '.@[0-9]'
+
+[[rule]]
+id = "install-unpinned-py"
+action = "ask"
+reason = "버전을 고정하지 않은 패키지 설치"
+program = ["pip", "pip3", "uv", "poetry", "pdm"]
+args = [["install"], ["pip", "install"], ["add"]]
+unpinned = '==[0-9]'

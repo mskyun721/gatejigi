@@ -1,5 +1,5 @@
 [gatejigi]
-version = "0.2.0"
+version = "0.3.0"
 profile = "generic"
 
 [project]
@@ -18,4 +18,11 @@ argv = ["uv", "run", "pytest", "-q"]
 timeout_sec = 300
 
 [risk]
-paths = ["src/gatejigi/core/**", "templates/githooks/**", "templates/ci/**"]
+paths = [
+    "src/gatejigi/core/**",
+    "src/gatejigi/security/**",
+    "hooks/**",
+    "templates/defaults/**",
+    "templates/githooks/**",
+    "templates/ci/**",
+]

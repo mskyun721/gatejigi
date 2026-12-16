@@ -69,7 +69,7 @@ gatejigi/
 ├── .claude-plugin/              # 같은 저장소가 Claude Code 플러그인 형식도 만족
 ├── skills/                      # 진입 스킬, playbook, 일반 스킬 (직접 작성)
 ├── agents/                      # verifier, attacker (2개)
-├── hooks/                       # hooks.json, guard 스크립트
+├── hooks/                       # hooks.json
 ├── src/gatejigi/                    # 강제 계층 CLI (core, checks, security, hosts, setup, usage, publish)
 ├── templates/                   # 대상 프로젝트에 놓는 파일 (gatejigi.toml, CI, git hook, WORK.md)
 ├── evals/                       # 평가 케이스

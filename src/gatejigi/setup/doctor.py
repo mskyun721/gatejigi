@@ -85,6 +85,25 @@ def _hosts(which: Callable[[str], str | None]) -> Finding:
     return Finding(level, "hosts", ", ".join(labels))
 
 
+def _guard(root: Path, which: Callable[[str], str | None]) -> Finding:
+    found = detect_hosts(which)
+    supported = [name for name in found if HOSTS[name].guard]
+    if not supported:
+        message = "guard hook 을 쓰는 호스트 없음: 호스트의 승인 모드·sandbox 설정에 의존"
+        return Finding("warn", "guard", message)
+    missing = []
+    for name in supported:
+        codec = HOSTS[name].guard
+        paths = [root / rel for rel in (codec.settings, *codec.also)]
+        texts = [p.read_text("utf-8", "replace") for p in paths if p.is_file()]
+        if not any(codec.registered(text) for text in texts) and codec.settings not in missing:
+            missing.append(codec.settings)
+    if missing:
+        message = "guard hook 등록 안 됨: " + ", ".join(missing) + " (플러그인으로 쓰면 무시)"
+        return Finding("warn", "guard", message)
+    return Finding("ok", "guard", ", ".join(supported))
+
+
 def _tools(config: dict, which: Callable[[str], str | None]) -> Finding:
     profiles = load_profiles()
     gatejigi_section = config.get("gatejigi")
@@ -119,6 +138,7 @@ def run_doctor(root: Path, *, which: Callable[[str], str | None] = shutil.which)
     findings.append(_managed_files(root))
     findings.append(_git_hooks(root))
     findings.append(_hosts(which))
+    findings.append(_guard(root, which))
     findings.append(_tools(config, which))
     findings.append(_scanner(which))
     findings.append(_architecture(root, config))

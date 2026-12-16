@@ -6,9 +6,16 @@ from typing import NamedTuple
 from gatejigi import __version__
 from gatejigi.checks.commands import cmd_gate, cmd_hook, cmd_verify
 from gatejigi.errors import GatejigiError
+from gatejigi.hosts import guard_hosts
+from gatejigi.security.commands import cmd_guard
 from gatejigi.setup.commands import cmd_doctor, cmd_setup, cmd_uninstall
 
 Handler = Callable[[argparse.Namespace], int]
+GUARD_STAGE = "guard"
+
+
+def _hook(args: argparse.Namespace) -> int:
+    return cmd_guard(args) if args.stage == GUARD_STAGE else cmd_hook(args)
 
 
 class CommandSpec(NamedTuple):
@@ -24,7 +31,7 @@ COMMANDS: dict[str, CommandSpec] = {
         CommandSpec("setup", "대상 프로젝트에 설정·스킬·hook·CI 를 적용", None, cmd_setup),
         CommandSpec("doctor", "설치 상태와 부족한 도구를 점검", None, cmd_doctor),
         CommandSpec("uninstall", "setup 이 쓴 관리 파일을 제거", None, cmd_uninstall),
-        CommandSpec("hook", "git hook 과 CI 가 부르는 진입점", None, cmd_hook),
+        CommandSpec("hook", "git hook, CI, 호스트 guard hook 이 부르는 진입점", None, _hook),
         CommandSpec("update", "관리 파일을 새 버전으로 갱신", "P0.5", None),
         CommandSpec("verify", "검사를 실행하고 증거를 기록", None, cmd_verify),
         CommandSpec("gate", "증거로 통과 여부를 판정", None, cmd_gate),
@@ -57,6 +64,7 @@ def _build_parser() -> argparse.ArgumentParser:
             p.add_argument("--host", action="append", default=[], help="스킬을 설치할 호스트")
             p.add_argument("--no-ci", action="store_true", help="CI workflow 를 추가하지 않음")
             p.add_argument("--no-hooks", action="store_true", help="git hook 을 설치하지 않음")
+            p.add_argument("--no-guard", action="store_true", help="guard hook 을 설치하지 않음")
         if spec.name in ("verify", "gate"):
             p.add_argument("--base", help="비교 기준 revision (기본: 설정의 project.base)")
         if spec.name == "verify":
@@ -65,7 +73,8 @@ def _build_parser() -> argparse.ArgumentParser:
             p.add_argument("--branch", help="작업 문서를 찾을 브랜치 이름 (기본: 현재 브랜치)")
             p.add_argument("--ci", action="store_true", help="CI 기준으로 판정")
         if spec.name == "hook":
-            p.add_argument("stage", choices=("pre-commit", "pre-push", "ci"))
+            p.add_argument("stage", choices=("pre-commit", "pre-push", "ci", GUARD_STAGE))
+            p.add_argument("--host", choices=guard_hosts(), help="guard 단계를 부르는 호스트")
     return parser
 
 

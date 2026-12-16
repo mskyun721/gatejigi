@@ -1,5 +1,12 @@
 # Changelog
 
+## 0.3.0
+
+- guard hook: 도구 호출 직전에 비밀 파일 접근과 내려받은 스크립트 실행을 거부, push·PR·배포 전에 gate 실행, 위험 명령과 기준 파일 수정은 사용자 확인
+- guard hook 지원 호스트: claude, copilot (같은 설정 파일을 읽음)
+- `gatejigi setup` 이 guard hook 을 호스트 설정 파일에 등록 (`--no-guard` 로 제외), `gatejigi doctor` 에 등록 여부 점검 추가
+- `gatejigi.toml` 의 `[guard]` 로 프로젝트 규칙 추가
+
 ## 0.2.0
 
 - `gatejigi verify`, `gatejigi gate`: 작업 트리 해시 기준의 증거와 base 기준 판정

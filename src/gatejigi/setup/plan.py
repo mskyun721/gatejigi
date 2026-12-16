@@ -48,12 +48,31 @@ def _file_action(
     return Action(dest, status, content, source, managed, mode, reason)
 
 
+def _guard_action(root: Path, name: str, no_guard: bool) -> Action:
+    """The host settings file that registers the guard hook. An existing file is left alone."""
+    spec = HOSTS[name]
+    if spec.guard is None:
+        return Action(f"guard hook ({name})", "skip", reason=spec.guard_note)
+    dest, source = spec.guard.settings, spec.guard.source
+    if no_guard:
+        return Action(dest, "skip", source=source, reason="--no-guard")
+    target = root / dest
+    content = (data_root() / source).read_bytes()
+    if not target.exists():
+        return Action(dest, "create", content, source)
+    if target.is_file() and spec.guard.registered(target.read_text("utf-8", "replace")):
+        return Action(dest, "unchanged", content, source)
+    hint = f"기존 설정 있음: {source} 의 hook 항목을 직접 추가"
+    return Action(dest, "conflict", content, source, reason=hint)
+
+
 def build_plan(
     det: Detection,
     *,
     hosts: Sequence[str],
     no_ci: bool = False,
     no_hooks: bool = False,
+    no_guard: bool = False,
 ) -> tuple[Action, ...]:
     """Decide what setup would do. Reads the project, writes nothing."""
     root = det.root
@@ -86,6 +105,13 @@ def build_plan(
             if action.status == "conflict":
                 hint = f"기존 hook 있음: 끝에 'gatejigi hook {stage}' 를 직접 추가"
                 action = Action(dest, "conflict", action.content, source, False, 0o755, hint)
+            actions.append(action)
+
+    planned = set()
+    for name in hosts:
+        action = _guard_action(root, name, no_guard)
+        if action.dest not in planned:  # hosts can share one settings file
+            planned.add(action.dest)
             actions.append(action)
 
     ci_dest = _CI_DEST.get(det.ci or "", ".github/workflows/gatejigi.yml")

@@ -43,7 +43,7 @@ gatejigi/
 │   ├── db-review/
 │   └── <일반 스킬>/              # 직접 작성. 원문 그대로 들인 것은 vendor/skills.lock 에 기록
 ├── agents/                      # verifier.md, attacker.md
-├── hooks/                       # hooks.json, guard.py
+├── hooks/                       # hooks.json (판별 로직은 src/gatejigi/security)
 ├── src/gatejigi/
 │   ├── cli.py                   # 명령 진입점
 │   ├── core/                    # config, diff, evidence, verify, gate, risk

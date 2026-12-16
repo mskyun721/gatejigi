@@ -25,13 +25,14 @@ gatejigi setup
 | 설정 | `gatejigi.toml` (이미 있으면 건드리지 않음) |
 | 스킬 | 설치된 호스트마다 프로젝트 범위 스킬 위치 |
 | git hook | `.git/hooks/pre-commit`, `.git/hooks/pre-push` |
+| guard hook | `.claude/settings.json` (이미 있으면 건드리지 않음). claude 와 copilot 이 함께 읽음 |
 | CI workflow | `.github/workflows/gatejigi.yml` |
 | 무시 목록 | `.gitignore` 에 `.gatejigi/` 한 줄 |
 
 - 내용이 다른 파일이 이미 있으면 덮어쓰지 않고 알려 준다.
 - 다시 실행해도 결과가 같다. 계획만 보려면 `gatejigi setup --dry-run`.
 - 쓴 파일은 `gatejigi.lock` 에 기록된다. `gatejigi setup --check` 로 원본과 달라졌는지 확인한다.
-- 옵션: `--profile <이름>`, `--host <이름>`, `--no-ci`, `--no-hooks`, `--yes`.
+- 옵션: `--profile <이름>`, `--host <이름>`, `--no-ci`, `--no-hooks`, `--no-guard`, `--yes`.
 
 적용 후 상태는 `gatejigi doctor` 로 점검한다.
 
@@ -80,13 +81,51 @@ base: origin/main
 
 비밀 스캔은 [gitleaks](https://github.com/gitleaks/gitleaks) 를 쓴다. 로컬에는 직접 설치한다(macOS: `brew install gitleaks`). CI workflow 는 고정된 버전을 체크섬 확인 후 설치한다.
 
+## guard hook
+
+호스트가 도구를 실행하기 직전에 `gatejigi hook guard` 가 호출을 살핀다. 실수를 일찍 막는 장치이며 우회할 수 있다. 최종 강제는 git hook 과 CI 다.
+
+| 대상 | 동작 |
+|---|---|
+| `.env`, `*.pem`, `*.key`, 자격 증명 파일 읽기·쓰기 | 거부 |
+| 내려받은 스크립트를 바로 실행 (`curl … \| sh`) | 거부 |
+| `git push`, `gh pr create`, 배포·게시 명령 | gate 실행. 실패하면 거부, 통과하면 사용자 확인 |
+| 강제 push, 이력 재작성, 브랜치·데이터 삭제 | 사용자 확인 |
+| 전역 설치, 버전을 고정하지 않은 패키지 설치 | 사용자 확인 |
+| `gatejigi.toml`, git hook, 호스트 설정, CI workflow 수정 | 사용자 확인 |
+| git hook 우회 (`--no-verify`) | 사용자 확인 |
+
+- 해당하지 않는 호출에는 관여하지 않는다. 호스트의 권한 설정이 그대로 적용된다.
+- 판별하지 못하거나 `gatejigi` 를 실행할 수 없으면 허용하지 않고 거부한다. `gatejigi` 를 지우기 전에 `gatejigi uninstall` 로 hook 을 먼저 제거한다.
+- `.claude/settings.json` 이 이미 있으면 `hooks/hooks.json` 의 `PreToolUse` 항목을 직접 옮겨 적는다. Claude Code 플러그인으로 설치하면 hook 이 함께 등록된다.
+- Copilot CLI 는 같은 `.claude/settings.json` 을 읽는다. 신뢰한 폴더에서만 프로젝트 hook 을 실행하므로 폴더를 신뢰하거나 `copilot --trust-folder` 로 실행한다.
+- hook 이 제한 시간(60초)을 넘기면 호스트는 호출을 막지 않고 자신의 권한 흐름으로 넘긴다.
+- 검색 패턴, 문장, glob 인자는 파일 이름으로 보지 않는다. `git` 에 넘긴 비밀 파일은 커밋 전 비밀 스캔이 다룬다.
+- gate 는 명령을 실행한 폴더의 저장소를 기준으로 판정한다.
+- 기본 규칙은 `templates/defaults/guard.toml` 에 있다. 프로젝트는 규칙을 더할 수만 있다. 정규식은 명령 한 줄(`;`, `&&`, `|` 로 나눈 각 부분)에 적용된다.
+
+```toml
+[guard]
+confirm = ['^\./scripts/deploy\b']   # 사용자 확인
+deny = ['\bprod-db\b']               # 거부
+```
+
+| 호스트 | guard hook |
+|---|---|
+| claude | 지원 |
+| codex | 미확인 |
+| gemini | 미지원 |
+| copilot | 지원 (신뢰한 폴더) |
+
+guard hook 이 없는 호스트에서는 그 호스트의 승인 모드와 sandbox 설정을 쓴다.
+
 ## 되돌리기
 
 ```bash
 gatejigi uninstall
 ```
 
-`gatejigi.lock` 에 기록된 파일과 gatejigi 이 설치한 git hook 을 지운다. 설치 후 직접 고친 파일과 `gatejigi.toml` 은 남긴다.
+`gatejigi.lock` 에 기록된 파일과 gatejigi 이 설치한 git hook, guard hook 설정을 지운다. 설치 후 직접 고친 파일과 `gatejigi.toml` 은 남긴다.
 
 ## 명령
 
@@ -95,7 +134,7 @@ gatejigi uninstall
 | `gatejigi setup` | 대상 프로젝트에 설정·스킬·hook·CI 를 적용 | 사용 가능 |
 | `gatejigi doctor` | 설치 상태와 부족한 도구를 점검 | 사용 가능 |
 | `gatejigi uninstall` | setup 이 쓴 관리 파일을 제거 | 사용 가능 |
-| `gatejigi hook` | git hook 과 CI 가 부르는 진입점 | 사용 가능 |
+| `gatejigi hook` | git hook, CI, 호스트 guard hook 이 부르는 진입점 | 사용 가능 |
 | `gatejigi update` | 관리 파일을 새 버전으로 갱신 | 준비 중 |
 | `gatejigi verify` | 검사를 실행하고 증거를 기록 | 사용 가능 |
 | `gatejigi gate` | 증거로 통과 여부를 판정 | 사용 가능 |

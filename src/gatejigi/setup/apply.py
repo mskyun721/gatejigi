@@ -4,6 +4,7 @@ from collections.abc import Sequence
 from dataclasses import dataclass, field
 from pathlib import Path
 
+from gatejigi.hosts import HOSTS
 from gatejigi.resources import data_root
 from gatejigi.setup.lock import LOCK_NAME, Lock, LockEntry, sha256_bytes
 from gatejigi.setup.paths import safe_dest
@@ -88,6 +89,11 @@ def uninstall(root: Path, lock: Lock) -> UninstallResult:
     files = {dest: safe_dest(root, dest) for dest in sorted(lock.files)}
     hooks = {f".git/hooks/{stage}": stage for stage in HOOK_STAGES}
     hook_paths = {dest: safe_dest(root, dest) for dest in hooks}
+    guards = {
+        spec.guard.settings: (safe_dest(root, spec.guard.settings), spec.guard)
+        for spec in HOSTS.values()
+        if spec.guard
+    }
     ignore = safe_dest(root, IGNORE_FILE)
     lock_path = safe_dest(root, LOCK_NAME)
 
@@ -111,6 +117,16 @@ def uninstall(root: Path, lock: Lock) -> UninstallResult:
             hook.unlink()
             result.removed.append(dest)
         elif b"gatejigi hook" in hook.read_bytes():
+            result.kept_modified.append(dest)
+
+    for dest, (path, codec) in guards.items():
+        if not path.is_file():
+            continue
+        if path.read_bytes() == (data_root() / codec.source).read_bytes():
+            path.unlink()
+            _prune_empty_parents(root, path)
+            result.removed.append(dest)
+        elif codec.registered(path.read_text("utf-8", "replace")):
             result.kept_modified.append(dest)
 
     if lock.gitignore_lines and ignore.is_file():

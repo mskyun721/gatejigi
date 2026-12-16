@@ -21,3 +21,7 @@ def resolve_hosts(requested: Sequence[str], detected: Sequence[str]) -> tuple[st
         if name not in HOSTS:
             raise GatejigiError(f"알 수 없는 호스트: {name}")
     return tuple(name for name in HOSTS if name in requested)
+
+
+def guard_hosts() -> tuple[str, ...]:
+    return tuple(name for name, spec in HOSTS.items() if spec.guard)

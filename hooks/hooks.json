@@ -1,0 +1,15 @@
+{
+  "hooks": {
+    "PreToolUse": [
+      {
+        "hooks": [
+          {
+            "type": "command",
+            "command": "gatejigi hook guard --host claude || { echo 'gatejigi guard 를 실행하지 못함: gatejigi 설치 확인' >&2; exit 2; }",
+            "timeout": 60
+          }
+        ]
+      }
+    ]
+  }
+}

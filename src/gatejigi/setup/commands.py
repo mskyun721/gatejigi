@@ -36,7 +36,9 @@ def cmd_setup(args: argparse.Namespace) -> int:
         return 1 if drifted else 0
 
     hosts = resolve_hosts(args.host, det.hosts)
-    actions = build_plan(det, hosts=hosts, no_ci=args.no_ci, no_hooks=args.no_hooks)
+    actions = build_plan(
+        det, hosts=hosts, no_ci=args.no_ci, no_hooks=args.no_hooks, no_guard=args.no_guard
+    )
     print(f"프로필: {det.profile}")
     print(render_plan(actions))
     if args.dry_run:
