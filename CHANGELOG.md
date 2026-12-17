@@ -1,5 +1,11 @@
 # Changelog
 
+## 0.3.1
+
+- `gatejigi setup` 이 호스트 권한 설정에 넣을 권장 deny 규칙을 출력 (설정 파일은 고치지 않음)
+- `gatejigi doctor` 에 권장 deny 규칙 적용 여부와 호스트의 승인 생략 모드 점검 추가
+- `gatejigi publish`, `gatejigi fetch` 명령과 `publish` 선택 설치 항목 제거. 문서 게시·받아 오기는 범위 밖
+
 ## 0.3.0
 
 - guard hook: 도구 호출 직전에 비밀 파일 접근과 내려받은 스크립트 실행을 거부, push·PR·배포 전에 gate 실행, 위험 명령과 기준 파일 수정은 사용자 확인

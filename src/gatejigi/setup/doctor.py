@@ -11,6 +11,7 @@ from gatejigi.hosts import HOSTS, detect_hosts
 from gatejigi.setup.apply import check
 from gatejigi.setup.detect import custom_hooks_path, load_profiles
 from gatejigi.setup.lock import LOCK_NAME, read_lock
+from gatejigi.setup.permissions import read_permissions
 from gatejigi.setup.plan import CONFIG_NAME, HOOK_STAGES
 
 Level = Literal["ok", "warn", "error"]
@@ -104,6 +105,33 @@ def _guard(root: Path, which: Callable[[str], str | None]) -> Finding:
     return Finding("ok", "guard", ", ".join(supported))
 
 
+def _permissions(
+    root: Path, which: Callable[[str], str | None], home: Path | None
+) -> list[Finding]:
+    found = read_permissions(root, detect_hosts(which), home)
+    if not found:
+        return []
+    skipping = [f"{item.host} ({', '.join(item.skipping)})" for item in found if item.skipping]
+    if skipping:
+        message = (
+            "승인 생략 모드 켜짐: "
+            + ", ".join(skipping)
+            + " (guard hook 의 사용자 확인이 생략될 수 있음)"
+        )
+        findings = [Finding("warn", "approval", message)]
+    else:
+        names = ", ".join(item.host for item in found)
+        findings = [Finding("ok", "approval", f"승인 생략 모드 아님: {names}")]
+    missing = [f"{item.host} {len(item.missing)}개" for item in found if item.missing]
+    if missing:
+        hint = " (gatejigi setup --dry-run 이 목록을 출력)"
+        message = "권장 deny 규칙 없음: " + ", ".join(missing) + hint
+        findings.append(Finding("warn", "deny-rules", message))
+    elif any(item.advised for item in found):
+        findings.append(Finding("ok", "deny-rules", "권장 deny 규칙 적용됨"))
+    return findings
+
+
 def _tools(config: dict, which: Callable[[str], str | None]) -> Finding:
     profiles = load_profiles()
     gatejigi_section = config.get("gatejigi")
@@ -133,12 +161,18 @@ def _architecture(root: Path, config: dict) -> Finding:
     return Finding("warn", "architecture", f"{name} 없음: 구조 파악 스킬로 초안을 만들 것")
 
 
-def run_doctor(root: Path, *, which: Callable[[str], str | None] = shutil.which) -> list[Finding]:
+def run_doctor(
+    root: Path,
+    *,
+    which: Callable[[str], str | None] = shutil.which,
+    home: Path | None = None,
+) -> list[Finding]:
     findings, config = _config(root)
     findings.append(_managed_files(root))
     findings.append(_git_hooks(root))
     findings.append(_hosts(which))
     findings.append(_guard(root, which))
+    findings.extend(_permissions(root, which, home))
     findings.append(_tools(config, which))
     findings.append(_scanner(which))
     findings.append(_architecture(root, config))

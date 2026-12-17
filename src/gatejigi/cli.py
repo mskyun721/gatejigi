@@ -40,8 +40,6 @@ COMMANDS: dict[str, CommandSpec] = {
         CommandSpec("usage", "토큰·비용 사용량 조회", "P6", None),
         CommandSpec("report", "주간 지표 보고", "P6", None),
         CommandSpec("worktrees", "병합된 worktree 정리", "P5", None),
-        CommandSpec("publish", "문서를 외부 위키에 게시", "P7", None),
-        CommandSpec("fetch", "외부 위키 페이지를 받아 옴", "P7", None),
     )
 }
 

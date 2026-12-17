@@ -70,7 +70,7 @@ gatejigi/
 ├── skills/                      # 진입 스킬, playbook, 일반 스킬 (직접 작성)
 ├── agents/                      # verifier, attacker (2개)
 ├── hooks/                       # hooks.json
-├── src/gatejigi/                    # 강제 계층 CLI (core, checks, security, hosts, setup, usage, publish)
+├── src/gatejigi/                    # 강제 계층 CLI (core, checks, security, hosts, setup, usage)
 ├── templates/                   # 대상 프로젝트에 놓는 파일 (gatejigi.toml, CI, git hook, WORK.md)
 ├── evals/                       # 평가 케이스
 ├── vendor/skills.lock           # 원문 그대로 들인 외부 스킬이 있을 때만: 출처·커밋·해시
@@ -95,7 +95,6 @@ gatejigi/
 | `07-extensions-migration.md` | 기존 기능 처분, 단계별 이행 |
 | `08-hosts.md` | 네 호스트 지원 방식, 호스트별 지원표 |
 | `09-db-review.md` | DB 변경 시 발동하는 검사와 검토 |
-| `10-publishing.md` | 다이어그램, Confluence·Notion 게시 |
 | `11-structure-install.md` | 저장소 구조, 패키징, 한 번에 설치·적용 |
 | `12-project-adaptation.md` | 언어·아키텍처·패키지 구조가 다른 프로젝트에 맞추는 방식 |
 
@@ -138,7 +137,7 @@ gatejigi/
 | D1 | 네 호스트 지원(사용자 결정). 방식은 adapter 생성 없이 공통 스킬 복사 + 호스트 무관 강제 층 (설계자 판단) | adapter 생성이 고착의 큰 원인 | `08` |
 | D2 | 작업 문서는 `WORK.md` 하나, 문서 승인 단계 없음. 기획도 별도 문서가 아니라 `WORK.md` 의 기획 절 | 사람 승인은 PR 리뷰로 일원화. 문서 분리는 기존의 문서 증가 문제로 되돌아갈 위험 | `01`, `02` |
 | D3 | 프로젝트 레지스트리 제거 | 쓰기 경계는 호스트 권한·sandbox 로 대체 | `01`, `05` |
-| D4 | 게시·DB 검토·다이어그램은 1차 범위, 투자 리서치는 제외 (모두 사용자 결정). 코드 그래프는 비교 실험 후 결정(미결정) | 다이어그램은 산출물 문서화에 사용 | `07`, `09`, `10` |
+| D4 | DB 검토는 1차 범위, 문서화(다이어그램·게시·외부 문서 받아 오기)와 투자 리서치는 제외 (모두 사용자 결정). 코드 그래프는 비교 실험 후 결정(미결정) | 문서화는 호스트에 설치된 다른 스킬 사용 | `07`, `09` |
 | D5 | 저장소·패키지·CLI 이름 `gatejigi` (사용자 결정) | 문지기 역할을 이름에 반영, PyPI 에 같은 이름 없음 | 전체 |
 
 ## 11. 성공 기준
@@ -152,5 +151,3 @@ gatejigi/
 - 프로젝트 적응: 구조가 다른 두 프로젝트에서 각자의 배치 규칙대로 개발, 두 번째 언어에서도 gate 동작 (`12` 9절)
 - DB 검토: DB 변경이 있는 PR 에서만 검사 실행 (`09`)
 - 기획: `feat` 작업 전부에 요구사항 출처와 번호 붙인 요구사항 목록이 있고, 요구사항마다 대응 테스트 또는 사람 확인 표시 존재 (`01` 4절)
-- 게시: 명령 하나로 Confluence·Notion 게시, 사용자 확인 필수 (`10`)
-- 다이어그램: 산출물 문서에 넣은 다이어그램이 문법 검사를 통과하고 게시 페이지에 그림으로 표시 (`10`)

@@ -22,7 +22,6 @@ dev = [
 ]
 
 [package.metadata]
-provides-extras = ["publish"]
 
 [package.metadata.requires-dev]
 dev = [

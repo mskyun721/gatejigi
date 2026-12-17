@@ -1,7 +1,8 @@
 import json
+from collections.abc import Sequence
 
 from gatejigi.errors import GatejigiError
-from gatejigi.hosts.base import GUARD_MARKER, GuardCodec, GuardRequest, HostSpec
+from gatejigi.hosts.base import GUARD_MARKER, GuardCodec, GuardRequest, HostSpec, Permissions
 
 _PATH_KEYS = ("file_path", "path", "notebook_path")
 _WRITE_KEYS = (
@@ -72,10 +73,58 @@ GUARD = GuardCodec(
     registered=guard_registered,
 )
 
+RECOMMENDED_DENY = (
+    "Read(**/.env)",
+    "Read(**/*.pem)",
+    "Read(**/*.key)",
+    "Edit(**/.env)",
+    "Edit(**/*.pem)",
+    "Edit(**/*.key)",
+    "Edit(.claude/settings.json)",
+    "Edit(.claude/settings.local.json)",
+    "Edit(.claude/hooks/**)",
+    "Edit(.git/hooks/**)",
+    "Edit(~/.claude/plugins/**)",
+)
+
+
+def _permission_section(text: str) -> dict:
+    try:
+        section = json.loads(text)["permissions"]
+    except (ValueError, KeyError, TypeError):
+        return {}
+    return section if isinstance(section, dict) else {}
+
+
+def skips_approval(text: str) -> bool:
+    return _permission_section(text).get("defaultMode") == "bypassPermissions"
+
+
+def denied(text: str) -> frozenset[str]:
+    rules = _permission_section(text).get("deny")
+    if not isinstance(rules, list):
+        return frozenset()
+    return frozenset(rule for rule in rules if isinstance(rule, str))
+
+
+def deny_snippet(rules: Sequence[str]) -> str:
+    return json.dumps({"permissions": {"deny": list(rules)}}, indent=2)
+
+
+PERMISSIONS = Permissions(
+    project_files=(".claude/settings.json", ".claude/settings.local.json"),
+    user_files=(".claude/settings.json",),
+    skips_approval=skips_approval,
+    recommended=RECOMMENDED_DENY,
+    denied=denied,
+    snippet=deny_snippet,
+)
+
 SPEC = HostSpec(
     name="claude",
     executable="claude",
     skills_dir=".claude/skills",
     verified=True,
     guard=GUARD,
+    permissions=PERMISSIONS,
 )

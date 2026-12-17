@@ -31,7 +31,7 @@ gatejigi/
 ├── README.md                    # 설치, 빠른 시작, 명령 요약
 ├── LICENSE
 ├── CHANGELOG.md
-├── pyproject.toml               # 패키지 gatejigi, 진입점 gatejigi, 선택 extra: publish
+├── pyproject.toml               # 패키지 gatejigi, 진입점 gatejigi
 ├── CLAUDE.md                    # 이 저장소 개발용 지침 (배포 제외)
 ├── .claude-plugin/
 │   ├── plugin.json
@@ -52,7 +52,6 @@ gatejigi/
 │   ├── hosts/                   # base, claude, codex, gemini, copilot
 │   ├── setup/                   # detect, plan, apply, doctor
 │   ├── usage/                   # 사용량 기록, report
-│   └── publish/                 # 선택 모듈
 ├── templates/                   # 대상 프로젝트에 놓는 파일
 │   ├── profiles/                # <이름>/profile.toml, gatejigi.toml (generic, kotlin-gradle)
 │   ├── ci/                      # github-actions.yml
@@ -69,8 +68,7 @@ gatejigi/
 - 구조 규칙
   - 호스트에 따라 달라지는 코드는 `src/gatejigi/hosts/` 에만 둠. 다른 모듈은 호스트 이름을 모름
   - 대상 프로젝트에 쓰이는 파일은 전부 `templates/` 또는 `skills/`·`agents/`·`hooks/` 에서 나옴. 코드 안에 파일 내용을 문자열로 두지 않음
-  - `core/` 는 `checks/`, `security/`, `publish/` 를 import 하지 않음. 의존 방향은 바깥에서 안으로
-  - 선택 모듈(`publish/`)이 없어도 나머지가 동작
+  - `core/` 는 `checks/`, `security/`, `setup/` 을 import 하지 않음. 의존 방향은 바깥에서 안으로
 
 ## 4. 설치와 적용
 
@@ -121,7 +119,7 @@ gatejigi setup
 |---|---|---|---|
 | 기본값 | 패키지 내부 | - | 검사 정의의 기본, 위험 경로 기본 패턴 |
 | 프로젝트 | 대상의 `gatejigi.toml` | 추적 | 검사 명령, 위험·DB 경로, 격리 목록, 고정할 `gatejigi` 버전 |
-| 개인·환경 | 대상의 `.gatejigi/local.toml` | 미추적 | 게시 위치, 개인 선호 |
+| 개인·환경 | 대상의 `.gatejigi/local.toml` | 미추적 | 개인 선호 |
 | 비밀 | 환경 변수, OS 키링 | - | 토큰 |
 
 - 추적 파일에 들어가면 안 되는 것: 절대 경로, 사용자 이름, 회사·프로젝트 이름, 사내 주소

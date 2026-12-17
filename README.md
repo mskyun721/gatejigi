@@ -119,6 +119,21 @@ deny = ['\bprod-db\b']               # 거부
 
 guard hook 이 없는 호스트에서는 그 호스트의 승인 모드와 sandbox 설정을 쓴다.
 
+### 호스트 권한 설정
+
+guard hook 은 우회할 수 있으므로 호스트의 권한 설정을 함께 쓴다.
+
+- `gatejigi setup` 은 호스트 설정에 없는 권장 deny 규칙(비밀 파일 읽기·수정, 호스트 설정·hook 수정)을 붙여 넣을 형태로 출력한다. 설정 파일은 고치지 않으므로 직접 추가한다. `gatejigi setup --dry-run` 으로 다시 볼 수 있다.
+- `gatejigi doctor` 는 권장 deny 규칙이 빠졌는지(`deny-rules`), 호스트의 승인 생략 모드가 켜져 있는지(`approval`) 알려 준다. 프로젝트 설정과 홈 폴더의 사용자 설정을 함께 읽는다.
+- 승인 생략 모드에서는 guard hook 의 사용자 확인이 생략될 수 있다. 실행할 때 옵션으로 켠 승인 생략은 설정 파일에 남지 않아 점검하지 못한다.
+
+| 호스트 | 권장 deny 규칙 | 승인 생략 모드 점검 |
+|---|---|---|
+| claude | 제공 | 지원 |
+| codex | 없음 | 지원 |
+| gemini | 없음 | 미지원 |
+| copilot | 없음 | 미지원 |
+
 ## 되돌리기
 
 ```bash
@@ -143,8 +158,6 @@ gatejigi uninstall
 | `gatejigi usage` | 토큰·비용 사용량 조회 | 준비 중 |
 | `gatejigi report` | 주간 지표 보고 | 준비 중 |
 | `gatejigi worktrees` | 병합된 worktree 정리 | 준비 중 |
-| `gatejigi publish` | 문서를 외부 위키에 게시 | 준비 중 |
-| `gatejigi fetch` | 외부 위키 페이지를 받아 옴 | 준비 중 |
 
 준비 중인 명령은 안내를 출력하고 종료 코드 2 로 끝난다.
 

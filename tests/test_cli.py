@@ -5,7 +5,7 @@ from gatejigi.cli import COMMANDS, main
 
 def test_version(capsys):
     assert main(["--version"]) == 0
-    assert "0.3.0" in capsys.readouterr().out
+    assert "0.3.1" in capsys.readouterr().out
 
 
 def test_no_command_prints_help_and_returns_2(capsys):
@@ -23,7 +23,7 @@ def test_unimplemented_commands_exit_2(name, capsys):
 def test_all_designed_commands_exist():
     assert set(COMMANDS) == {
         "setup", "doctor", "uninstall", "hook", "update", "verify", "gate",
-        "skill", "eval", "usage", "report", "worktrees", "publish", "fetch",
+        "skill", "eval", "usage", "report", "worktrees",
     }  # fmt: skip
 
 

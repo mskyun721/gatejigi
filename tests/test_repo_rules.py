@@ -122,7 +122,7 @@ def test_workflows_declare_permissions_and_avoid_risky_triggers():
 
 
 def test_core_does_not_import_outer_packages():
-    pat = re.compile(r"^\s*(from|import)\s+gatejigi\.(checks|security|publish|setup)\b", re.M)
+    pat = re.compile(r"^\s*(from|import)\s+gatejigi\.(checks|security|setup)\b", re.M)
     files = (ROOT / "src/gatejigi/core").rglob("*.py")
     assert rel(p for p in files if pat.search(text_of(p))) == []
 

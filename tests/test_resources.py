@@ -3,7 +3,7 @@ from gatejigi.resources import data_root, iter_files
 
 
 def test_version():
-    assert __version__ == "0.3.0"
+    assert __version__ == "0.3.1"
 
 
 def test_data_root_has_all_sources():

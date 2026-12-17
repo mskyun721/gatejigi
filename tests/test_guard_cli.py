@@ -250,7 +250,7 @@ def test_no_guard_flag_and_unsupported_hosts(project, capsys):
 def test_one_settings_file_serves_every_host_that_reads_it(project, capsys):
     argv = ["setup", "--root", str(project), "--host", "claude", "--host", "copilot", "--yes"]
     assert main(argv) == 0
-    assert capsys.readouterr().out.count(".claude/settings.json") == 1
+    assert capsys.readouterr().out.count("create  .claude/settings.json") == 1
     assert main(["uninstall", "--root", str(project), "--yes"]) == 0
     assert main(["setup", "--root", str(project), "--host", "copilot", "--yes"]) == 0
     assert (project / ".claude/settings.json").is_file()

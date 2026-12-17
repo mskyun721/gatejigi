@@ -7,9 +7,6 @@ license = "MIT"
 dependencies = []
 dynamic = ["version"]
 
-[project.optional-dependencies]
-publish = []
-
 [project.scripts]
 gatejigi = "gatejigi.cli:main"
 

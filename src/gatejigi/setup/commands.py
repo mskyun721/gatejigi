@@ -9,6 +9,7 @@ from gatejigi.setup.apply import apply_plan, check, uninstall
 from gatejigi.setup.detect import detect
 from gatejigi.setup.doctor import render_findings, run_doctor
 from gatejigi.setup.lock import LOCK_NAME, Lock, read_lock, write_lock
+from gatejigi.setup.permissions import read_permissions, render_suggestions
 from gatejigi.setup.plan import build_plan, has_changes, render_plan
 
 
@@ -41,6 +42,9 @@ def cmd_setup(args: argparse.Namespace) -> int:
     )
     print(f"프로필: {det.profile}")
     print(render_plan(actions))
+    suggestions = render_suggestions(read_permissions(root, hosts))
+    if suggestions:
+        print(suggestions)
     if args.dry_run:
         return 0
     changing = has_changes(actions)
