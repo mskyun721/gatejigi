@@ -7,6 +7,7 @@ from pathlib import Path
 from gatejigi.checks.runner import run_command
 from gatejigi.checks.verify import run_verify
 from gatejigi.core.config import (
+    REGRESSION,
     CheckDef,
     Criteria,
     load_criteria,
@@ -18,8 +19,6 @@ from gatejigi.core.gate import GateResult, evaluate
 from gatejigi.core.git import STATE_DIR, current_branch, require_top_level
 from gatejigi.core.paths import safe_dest
 from gatejigi.core.workdoc import work_key
-
-FAILING = ("failed", "flaky")
 
 
 def _work_label(branch: str | None) -> str | None:
@@ -52,18 +51,26 @@ def render_gate(result: GateResult) -> str:
     return "\n".join(lines)
 
 
-def _verify(root: Path, criteria: Criteria, only: list[str], branch: str | None) -> int:
-    evidence = run_verify(root, criteria, only=only)
+def _verify(
+    root: Path, criteria: Criteria, only: list[str], branch: str | None, prove: bool = False
+) -> int:
+    evidence = run_verify(root, criteria, only=only, prove=prove)
     append_run(root, evidence, _work_label(branch), datetime.now(UTC).isoformat(timespec="seconds"))
     print(_render_evidence(evidence))
-    return 1 if any(r.status in FAILING for r in evidence.results.values()) else 0
+    quarantined = {q.check for q in criteria.config.quarantine}
+    failing = [
+        name
+        for name, r in evidence.results.items()
+        if r.status == "failed" or (r.status == "flaky" and name not in quarantined)
+    ]
+    return 1 if failing else 0
 
 
 def cmd_verify(args: argparse.Namespace) -> int:
     root = Path(args.root)
     require_top_level(root)
     criteria = load_criteria(root, args.base)
-    return _verify(root, criteria, args.only, current_branch(root))
+    return _verify(root, criteria, args.only, current_branch(root), args.prove_regression)
 
 
 def _gate(
@@ -104,7 +111,10 @@ def _ci(root: Path) -> int:
     base_ref = os.environ.get("GITHUB_BASE_REF", "")
     branch = os.environ.get("GITHUB_HEAD_REF", "") or current_branch(root)
     criteria = load_criteria(root, f"origin/{base_ref}" if base_ref else None)
-    verify_code = _verify(root, criteria, [], branch)
+    # CI reruns the proof itself for fix work; a local result is not carried over.
+    key = work_key(branch)
+    prove = bool(key and key[0] == "fix" and REGRESSION in criteria.config.checks)
+    verify_code = _verify(root, criteria, [], branch, prove)
     gate_code, text = _gate(root, criteria, branch, True)
     print(text)
     summary = os.environ.get("GITHUB_STEP_SUMMARY", "")

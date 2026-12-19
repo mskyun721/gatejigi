@@ -1,19 +1,22 @@
 import json
 import re
 from dataclasses import dataclass
-from functools import lru_cache
 from pathlib import Path
 
 from gatejigi.core.config import (
     BUILTIN_CHECKS,
     CONFIG_NAME,
     LOCK_NAME,
+    REGRESSION,
     REQUIRED_SLOTS,
     Criteria,
-    criteria_paths,
+    read_worktree_config,
+    regression_hash,
 )
 from gatejigi.core.evidence import Evidence, read_evidence
 from gatejigi.core.git import changed_lines, changed_paths, head_tree, merge_base, tree_hash
+from gatejigi.core.paths import match_path, matching
+from gatejigi.core.weakening import find_config_weakening, find_test_weakening
 from gatejigi.core.workdoc import WorkDoc, parse_workdoc, work_key, workdoc_path
 from gatejigi.errors import GatejigiError
 from gatejigi.resources import data_root
@@ -21,6 +24,9 @@ from gatejigi.resources import data_root
 OMIT_WORKDOC_MAX_LINES = 50
 LARGE_CHANGE_LINES = 500
 BUILTIN_HASHES = {"conflicts": "builtin:conflicts:1"}
+
+
+__all__ = ["GateResult", "evaluate", "match_path"]
 
 
 @dataclass(frozen=True)
@@ -32,37 +38,6 @@ class GateResult:
     @property
     def passed(self) -> bool:
         return not self.failures
-
-
-@lru_cache(maxsize=256)
-def _compile(pattern: str) -> re.Pattern[str]:
-    out, index = [], 0
-    while index < len(pattern):
-        if pattern.startswith("**/", index):
-            out.append("(?:.*/)?")
-            index += 3
-        elif pattern.startswith("**", index):
-            out.append(".*")
-            index += 2
-        elif pattern[index] == "*":
-            out.append("[^/]*")
-            index += 1
-        elif pattern[index] == "?":
-            out.append("[^/]")
-            index += 1
-        else:
-            out.append(re.escape(pattern[index]))
-            index += 1
-    return re.compile("".join(out))
-
-
-def match_path(pattern: str, path: str) -> bool:
-    """Glob match on posix paths: '**/' spans directories, '*' stays inside one segment."""
-    return _compile(pattern).fullmatch(path) is not None
-
-
-def _matching(patterns: tuple[str, ...], paths: list[str]) -> list[str]:
-    return [p for p in paths if any(match_path(pattern, p) for pattern in patterns)]
 
 
 def _is_logic(path: str) -> bool:
@@ -110,36 +85,54 @@ def _managed_files(root: Path) -> set[str]:
 
 
 def _check_failures(
-    criteria: Criteria, evidence: Evidence, ci: bool
-) -> tuple[list[str], list[str]]:
-    failures, warnings = [], []
+    criteria: Criteria, evidence: Evidence, ci: bool, work_type: str | None, since: str | None
+) -> tuple[list[str], list[str], list[str]]:
+    failures, acks, warnings = [], [], []
     checks = criteria.config.checks
-    required = list(dict.fromkeys((*REQUIRED_SLOTS, *BUILTIN_CHECKS, *checks)))
+    quarantined = {q.check: q for q in criteria.config.quarantine}
+    required = [
+        name
+        for name in dict.fromkeys((*REQUIRED_SLOTS, *BUILTIN_CHECKS, *checks))
+        if name != REGRESSION
+    ]
+    if work_type == "fix":
+        required.append(REGRESSION)
     for name in required:
         if name not in checks and name not in BUILTIN_CHECKS:
             failures.append(f"{name}: 검사 자리가 비어 있음 ({CONFIG_NAME} 의 [checks.{name}])")
             continue
-        expected = BUILTIN_HASHES[name] if name in BUILTIN_CHECKS else checks[name].command_hash
+        if name in BUILTIN_CHECKS:
+            expected = BUILTIN_HASHES[name]
+        elif name == REGRESSION:
+            expected = regression_hash(checks[name], since)
+        else:
+            expected = checks[name].command_hash
         result = evidence.results.get(name)
-        rerun = f"gatejigi verify --only {name}"
+        option = "--prove-regression" if name == REGRESSION else f"--only {name}"
+        rerun = f"gatejigi verify {option}"
         if result is None or result.status == "not_run":
             failures.append(f"{name}: 실행되지 않음 ({rerun})")
         elif result.command_hash != expected:
-            failures.append(f"{name}: 검사 정의가 증거와 다름 ({rerun})")
+            failures.append(f"{name}: 검사 정의 또는 base 가 증거와 다름 ({rerun})")
         elif result.status == "passed":
             continue
         elif result.status == "blocked":
             security = name in checks and checks[name].security
             message = f"{name}: 실행하지 못함 ({result.note or '사유 없음'})"
-            if security and not ci:
+            if name == REGRESSION:
+                acks.append(message + " — 지정 검토자 확인 필요")
+            elif security and not ci:
                 warnings.append(message + " — 도구 설치 후 다시 실행. CI 에서는 실패")
             else:
                 failures.append(message)
+        elif result.status == "flaky" and name in quarantined:
+            entry = quarantined[name]
+            warnings.append(f"{name}: flaky, 격리됨 ({entry.reason}, {entry.date})")
         else:
             detail = f", 로그 {result.log}" if result.log else ""
             note = f" {result.note}" if result.note else ""
             failures.append(f"{name}: {result.status}{note} ({rerun}{detail})")
-    return failures, warnings
+    return failures, acks, warnings
 
 
 def _read_workdoc(root: Path, key: tuple[str, str] | None) -> tuple[WorkDoc | None, list[str]]:
@@ -178,25 +171,42 @@ def evaluate(
         failures.append(
             "push 대상(HEAD)과 작업 트리가 다름: 커밋하거나 변경을 치운 뒤 gatejigi verify"
         )
+    since = merge_base(root, criteria.base_rev) if criteria.base_rev else None
+    if criteria.base_rev and since is None:
+        # Without a common ancestor there is nothing to compare the change against.
+        message = "base 와 공통 조상이 없음: 변경 범위와 테스트 약화를 판정할 수 없음"
+        if ci:
+            failures.append(message + " (checkout 의 fetch-depth 확인)")
+        else:
+            acks.append(message)
     evidence = read_evidence(root, tree)
     if evidence is None:
         failures.append("현재 작업 트리의 증거 없음: gatejigi verify 실행")
     else:
-        check_failures, check_warnings = _check_failures(criteria, evidence, ci)
+        work = work_key(branch)
+        check_failures, check_acks, check_warnings = _check_failures(
+            criteria, evidence, ci, work[0] if work else None, since
+        )
         failures += check_failures
+        acks += check_acks
         warnings += check_warnings
 
-    since = merge_base(root, criteria.base_rev) if criteria.base_rev else None
     paths = changed_paths(root, since, tree)
     lines = changed_lines(root, since, tree)
     managed = _managed_files(root)
     logic_lines = sum(
         count for path, count in lines.items() if _is_logic(path) and path not in managed
     )
-    risky = _matching(criteria.config.risk_paths, paths)
+    risky = matching(criteria.config.risk_paths, paths)
 
-    for path in _matching(criteria_paths(), paths):
+    for path in matching(criteria.config.criteria_paths, paths):
         acks.append(f"판정 기준·CI 파일 변경: {path}")
+    if since:
+        acks += find_test_weakening(root, since, tree, paths, criteria.config.patterns)
+    if criteria.source == "base":
+        current = read_worktree_config(root)
+        if current is not None:
+            acks += find_config_weakening(criteria.config, current[0])
 
     key = work_key(branch)
     doc, doc_failures = _read_workdoc(root, key)

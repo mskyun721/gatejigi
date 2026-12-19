@@ -14,5 +14,11 @@ base = "origin/main"
 # argv = ["<단위 테스트 명령>"]
 # timeout_sec = 300
 
+# fix 작업에는 회귀 증명이 필요함. base 에 추가·변경된 테스트 파일만 얹어 실행했을 때
+# 실패하고 현재 트리에서 통과해야 함. "{tests}" 는 그 테스트 파일 경로들로 바뀜.
+# [checks.regression]
+# argv = ["<테스트 명령>", "{tests}"]
+# build_argv = ["<빌드만 하는 명령>"]   # 선택. base 에서 실패하면 blocked
+
 [risk]
 paths = ["**/auth/**", "**/security/**"]

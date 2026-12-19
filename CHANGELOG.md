@@ -1,5 +1,12 @@
 # Changelog
 
+## 0.4.0
+
+- 테스트 약화 감지: 테스트 파일·함수 삭제, 건너뛰기 표시 추가, 단언 감소, 억제 주석 추가, 검사 삭제·timeout 축소·격리 목록 추가를 gate 가 "사람 확인 필요" 로 출력
+- 회귀 증명 `gatejigi verify --prove-regression`: 추가·변경된 테스트가 base 에서 실패하고 현재 트리에서 통과하는지 확인. `fix` 작업은 `[checks.regression]` 이 필수
+- flaky: `retries` 로 재시도해 통과한 검사는 `flaky` 로 기록되어 gate 에서 실패. `[[quarantine]]` 에 올린 검사만 경고로 통과
+- 프로필에 테스트 인식 패턴(`[tests]`)과 규칙 설정 파일 목록(`[criteria]`) 추가. 프로젝트는 `gatejigi.toml` 의 `[tests]` 로 변경 가능
+
 ## 0.3.1
 
 - `gatejigi setup` 이 호스트 권한 설정에 넣을 권장 deny 규칙을 출력 (설정 파일은 고치지 않음)

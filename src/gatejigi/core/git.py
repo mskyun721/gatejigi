@@ -121,6 +121,43 @@ def show_file(root: Path, rev: str, path: str) -> str | None:
     return done.stdout.decode("utf-8", "replace")
 
 
+MAX_BLOB = 1_000_000
+
+
+def read_blob(root: Path, rev: str, path: str) -> bytes | None:
+    """File content at a commit or tree. None when absent."""
+    done = _run(root, ("cat-file", "blob", f"{rev}:{path}"), None)
+    return done.stdout if done.returncode == 0 else None
+
+
+def read_text(root: Path, rev: str, path: str) -> str | None:
+    """Text content at a commit or tree. None when absent, binary or too large to scan."""
+    data = read_blob(root, rev, path)
+    if data is None or len(data) > MAX_BLOB or b"\0" in data[:8000]:
+        return None
+    return data.decode("utf-8", "replace")
+
+
+def file_modes(root: Path, rev: str) -> dict[str, str]:
+    """Git file mode of every path in a commit or tree, e.g. 100644, 100755, 120000."""
+    out = git(root, "ls-tree", "-r", "-z", rev)
+    modes = {}
+    for entry in out.split("\0"):
+        head, sep, path = entry.partition("\t")
+        if sep:
+            modes[path] = head.split(" ", 1)[0]
+    return modes
+
+
+def export_rev(root: Path, rev: str, dest: Path) -> None:
+    """Write the files of a commit or tree into dest."""
+    prefix = str(dest.resolve()) + os.sep
+    with tempfile.TemporaryDirectory() as tmp:
+        env = {"GIT_INDEX_FILE": str(Path(tmp) / "index")}
+        git(root, "read-tree", rev, env=env)
+        git(root, "checkout-index", "-a", f"--prefix={prefix}", env=env)
+
+
 def head_tree(root: Path) -> str | None:
     """Tree of the commit a push would send, or None before the first commit."""
     done = _run(root, ("rev-parse", "--verify", "--quiet", "HEAD^{tree}"), None)

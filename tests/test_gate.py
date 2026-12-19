@@ -131,10 +131,10 @@ def test_blocked_nonsecurity_check_fails(repo):
 @pytest.mark.parametrize(("count", "passed"), [(50, True), (51, False)])
 def test_small_change_without_workdoc_passes_and_large_change_fails(repo, count, passed):
     (repo / "src/new.py").write_text("a = 1\n" * count)
-    result = judge(repo, branch="fix/big")
+    result = judge(repo, branch="feat/big")
     assert result.passed is passed
     if not passed:
-        assert result.failures == ("WORK.md 없음 (로직 변경 51줄): docs/work/fix/big/WORK.md",)
+        assert result.failures == ("WORK.md 없음 (로직 변경 51줄): docs/work/feat/big/WORK.md",)
 
 
 def test_markdown_lines_do_not_count_as_logic(repo):
@@ -164,10 +164,10 @@ def test_chore_with_too_much_logic_fails(repo):
 
 def test_workdoc_found_by_branch_name_when_head_is_detached(repo):
     (repo / "src/new.py").write_text("a = 1\n" * 80)
-    workdoc(repo, "fix", "login")
+    workdoc(repo, "feat", "login")
     commit(repo)
     run(repo, "checkout", "-q", "--detach")
-    assert judge(repo, branch="fix/login").passed
+    assert judge(repo, branch="feat/login").passed
     assert not judge(repo, branch=None).passed
 
 
@@ -183,16 +183,16 @@ def test_workdoc_type_mismatch_and_bad_front_matter_fail(repo):
 def test_risk_path_needs_high_risk_and_then_asks_for_ack(repo):
     (repo / "src/auth").mkdir()
     (repo / "src/auth/x.py").write_text("y = 1\n")
-    workdoc(repo, "fix", "login")
-    low = judge(repo, branch="fix/login")
+    workdoc(repo, "feat", "login")
+    low = judge(repo, branch="feat/login")
     assert any("risk: high 가 아님" in f for f in low.failures)
-    doc = repo / "docs/work/fix/login/WORK.md"
+    doc = repo / "docs/work/feat/login/WORK.md"
     doc.write_text(
         doc.read_text()
         .replace("risk: low", "risk: high")
         .replace("risk_reason: ", "risk_reason: 인증 경로")
     )
-    high = judge(repo, branch="fix/login")
+    high = judge(repo, branch="feat/login")
     assert high.passed and "risk: high: 지정 검토자 확인 필요" in high.acks
 
 

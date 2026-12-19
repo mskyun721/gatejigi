@@ -13,5 +13,31 @@ timeout_sec = 300
 argv = ["./gradlew", "test"]
 timeout_sec = 300
 
+# fix 작업의 회귀 증명. base 에 추가·변경된 테스트 파일만 얹어 실행했을 때 실패하고
+# 현재 트리에서 통과해야 함. argv 에 "{tests}" 를 넣으면 그 테스트 파일 경로들로 바뀜.
+[checks.regression]
+argv = ["./gradlew", "test"]
+build_argv = ["./gradlew", "testClasses"]
+timeout_sec = 600
+
+# 자리에 넣을 명령이 준비되면 주석을 풀어 사용. 정의한 검사는 모두 필수가 됨.
+# [checks.structure]
+# argv = ["./gradlew", "<구조 테스트 task>"]
+#
+# [checks.integration]
+# argv = ["./gradlew", "<통합 테스트 task>"]
+# timeout_sec = 600
+# retries = 1          # 실패 후 재시도로 통과하면 flaky 로 기록
+#
+# [checks.api]
+# argv = ["<API 자동 검증 명령>"]
+# timeout_sec = 600
+
+# flaky 로 기록된 검사를 gate 에서 제외. 사유와 날짜 필수.
+# [[quarantine]]
+# check = "integration"
+# reason = "<사유>"
+# date = "2026-01-01"
+
 [risk]
 paths = ["**/auth/**", "**/security/**", "**/db/migration/**"]

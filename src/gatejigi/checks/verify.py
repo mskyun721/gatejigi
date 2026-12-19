@@ -1,12 +1,14 @@
 import tempfile
 import time
 from collections.abc import Sequence
+from dataclasses import replace
 from pathlib import Path
 
 from gatejigi import __version__
 from gatejigi.checks.conflicts import find_conflict_markers
+from gatejigi.checks.regression import run_regression
 from gatejigi.checks.runner import run_command
-from gatejigi.core.config import BUILTIN_CHECKS, CheckDef, Criteria
+from gatejigi.core.config import BUILTIN_CHECKS, REGRESSION, CheckDef, Criteria
 from gatejigi.core.evidence import CheckResult, Evidence, read_evidence, write_evidence
 from gatejigi.core.git import STATE_DIR, changed_paths, export_tree, merge_base, tree_hash
 from gatejigi.core.paths import safe_dest
@@ -32,7 +34,7 @@ def _run_conflicts(root: Path, criteria: Criteria, tree: str) -> CheckResult:
     )
 
 
-def _run_external(root: Path, check: CheckDef, log_path: Path) -> CheckResult:
+def _run_once(root: Path, check: CheckDef, log_path: Path) -> CheckResult:
     if TREE_PLACEHOLDER not in check.argv:
         return run_command(root, check, log_path)
     # The scanner sees exactly the content the evidence is keyed on, without ignored files.
@@ -42,22 +44,48 @@ def _run_external(root: Path, check: CheckDef, log_path: Path) -> CheckResult:
         return run_command(root, check, log_path, argv=argv)
 
 
-def run_verify(root: Path, criteria: Criteria, *, only: Sequence[str] = ()) -> Evidence:
+def _run_external(root: Path, check: CheckDef, log_path: Path) -> CheckResult:
+    first = _run_once(root, check, log_path)
+    if first.status != "failed":
+        return first
+    for attempt in range(1, check.retries + 1):
+        again = _run_once(root, check, log_path)
+        if again.status == "passed":
+            # Passing on a retry is not passing: the gate decides what a flaky check is worth.
+            duration_ms = first.duration_ms + again.duration_ms
+            note = f"재시도 {attempt}회째 통과"
+            return replace(first, status="flaky", duration_ms=duration_ms, note=note)
+    return first
+
+
+def run_verify(
+    root: Path, criteria: Criteria, *, only: Sequence[str] = (), prove: bool = False
+) -> Evidence:
+    """Run the checks and record evidence. The regression proof runs only when asked for."""
     known = (*BUILTIN_CHECKS, *criteria.config.checks)
     for name in only:
         if name not in known:
             raise GatejigiError(f"알 수 없는 검사: {name} (가능: {', '.join(known)})")
     tree = tree_hash(root)
     results: dict[str, CheckResult] = {}
-    if only:
-        previous = read_evidence(root, tree)
-        if previous is not None:
-            results.update(previous.results)
+    previous = read_evidence(root, tree)
+    if previous is not None:
+        kept = previous.results if only else {}
+        if not prove and REGRESSION in previous.results:
+            kept = {**kept, REGRESSION: previous.results[REGRESSION]}
+        results.update(kept)
+    if prove and REGRESSION not in criteria.config.checks:
+        raise GatejigiError(f"회귀 증명 명령이 없음: gatejigi.toml 의 [checks.{REGRESSION}]")
 
-    selected = [name for name in known if not only or name in only]
+    wanted = {*only, *((REGRESSION,) if prove else ())}
+    selected = [name for name in known if (not only and name != REGRESSION) or name in wanted]
     for name in selected:
         if name == CONFLICTS:
             results[name] = _run_conflicts(root, criteria, tree)
+        elif name == REGRESSION:
+            log_dir = safe_dest(root, f"{STATE_DIR}/logs/{tree[:12]}")
+            check = criteria.config.checks[name]
+            results[name] = run_regression(root, criteria, check, tree, log_dir)
         else:
             check = criteria.config.checks[name]
             log_path = safe_dest(root, f"{STATE_DIR}/logs/{tree[:12]}/{name}.log")

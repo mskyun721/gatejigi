@@ -3,6 +3,7 @@ import json
 import re
 import tomllib
 from dataclasses import dataclass
+from datetime import date
 from pathlib import Path
 from typing import Literal
 
@@ -17,6 +18,9 @@ DEFAULT_TIMEOUT_SEC = 300
 REQUIRED_SLOTS = ("static", "unit")
 SECURITY_CHECKS = ("secrets",)
 BUILTIN_CHECKS = ("conflicts",)
+REGRESSION = "regression"  # required only for fix work, run on request
+FALLBACK_PROFILE = "generic"
+PATTERN_KEYS = ("function", "assertion", "skip", "suppress")
 _CHECK_NAME = re.compile(r"[A-Za-z0-9][A-Za-z0-9_-]*")
 
 
@@ -26,11 +30,40 @@ class CheckDef:
     argv: tuple[str, ...]
     timeout_sec: int = DEFAULT_TIMEOUT_SEC
     security: bool = False
+    retries: int = 0  # a failure that passes on a retry is recorded as flaky
+    build_argv: tuple[str, ...] = ()  # regression only: must succeed on base before the tests run
 
     @property
     def command_hash(self) -> str:
-        payload = json.dumps([list(self.argv), self.timeout_sec], ensure_ascii=False)
+        parts: list[object] = [list(self.argv), self.timeout_sec]
+        if self.retries or self.build_argv:
+            parts.append({"retries": self.retries, "build_argv": list(self.build_argv)})
+        payload = json.dumps(parts, ensure_ascii=False)
         return hashlib.sha256(payload.encode("utf-8")).hexdigest()
+
+
+def regression_hash(check: CheckDef, since: str | None) -> str:
+    """A regression proof holds for one base only, so the base is part of what is hashed."""
+    payload = f"{check.command_hash}:{since or ''}"
+    return hashlib.sha256(payload.encode("utf-8")).hexdigest()
+
+
+@dataclass(frozen=True)
+class Patterns:
+    """How to recognise tests and their weakening in this project's language."""
+
+    paths: tuple[str, ...]
+    function: re.Pattern[str]
+    assertion: re.Pattern[str]
+    skip: re.Pattern[str]
+    suppress: re.Pattern[str]
+
+
+@dataclass(frozen=True)
+class Quarantine:
+    check: str
+    reason: str
+    date: str
 
 
 @dataclass(frozen=True)
@@ -39,6 +72,9 @@ class Config:
     checks: dict[str, CheckDef]
     risk_paths: tuple[str, ...]
     staged_secrets_argv: tuple[str, ...]
+    patterns: Patterns
+    quarantine: tuple[Quarantine, ...]
+    criteria_paths: tuple[str, ...]
 
 
 @dataclass(frozen=True)
@@ -87,12 +123,72 @@ def criteria_paths() -> tuple[str, ...]:
     return tuple(_load_defaults()["criteria"]["paths"])
 
 
+def _profile(raw: dict) -> dict:
+    """Profile data named by the config, or the fallback profile when the name is unknown."""
+    base = data_root() / "templates" / "profiles"
+    name = _table(raw, "gatejigi").get("profile")
+    chosen: dict = {}
+    if isinstance(name, str) and _CHECK_NAME.fullmatch(name):
+        path = base / name / "profile.toml"
+        if path.is_file():
+            chosen = tomllib.loads(path.read_text(encoding="utf-8"))
+    fallback = tomllib.loads((base / FALLBACK_PROFILE / "profile.toml").read_text("utf-8"))
+    return {
+        "tests": {**fallback.get("tests", {}), **chosen.get("tests", {})},
+        "criteria": chosen.get("criteria", {}).get("paths", []),
+    }
+
+
+def _patterns(raw: dict, profile: dict) -> Patterns:
+    merged = {**profile["tests"], **_table(raw, "tests")}
+    paths = merged.get("paths", [])
+    if not isinstance(paths, list) or not all(isinstance(p, str) and p for p in paths):
+        raise GatejigiError(f"{CONFIG_NAME} 의 tests.paths 는 문자열 배열이어야 함")
+    compiled = {}
+    for key in PATTERN_KEYS:
+        value = merged.get(key, "")
+        if not isinstance(value, str) or not value:
+            raise GatejigiError(f"{CONFIG_NAME} 의 tests.{key} 는 비어 있지 않은 정규식이어야 함")
+        try:
+            compiled[key] = re.compile(value)
+        except re.error as exc:
+            raise GatejigiError(f"{CONFIG_NAME} 의 tests.{key} 정규식 오류: {exc}") from exc
+    return Patterns(tuple(paths), **compiled)
+
+
+def _quarantine(raw: dict) -> tuple[Quarantine, ...]:
+    entries = raw.get("quarantine", [])
+    if not isinstance(entries, list):
+        raise GatejigiError(f"{CONFIG_NAME} 의 quarantine 은 [[quarantine]] 배열이어야 함")
+    result = []
+    for entry in entries:
+        fields = entry if isinstance(entry, dict) else {}
+        check, reason, day = (fields.get(k) for k in ("check", "reason", "date"))
+        if isinstance(day, date):
+            day = day.isoformat()
+        if not all(isinstance(v, str) and v.strip() for v in (check, reason, day)):
+            raise GatejigiError(f"{CONFIG_NAME} 의 quarantine 항목에는 check, reason, date 필요")
+        try:
+            date.fromisoformat(day)
+        except ValueError as exc:
+            raise GatejigiError(f"{CONFIG_NAME} 의 quarantine.date 형식 오류: {day}") from exc
+        result.append(Quarantine(check, reason.strip(), day))
+    return tuple(result)
+
+
+def _retries(value: object, where: str) -> int:
+    if isinstance(value, bool) or not isinstance(value, int) or not 0 <= value <= 3:
+        raise GatejigiError(f"{CONFIG_NAME} 의 {where} 는 0~3 의 정수여야 함")
+    return value
+
+
 def parse_config(text: str) -> Config:
     try:
         raw = tomllib.loads(text)
     except tomllib.TOMLDecodeError as exc:
         raise GatejigiError(f"{CONFIG_NAME} 을 읽을 수 없음: {exc}") from exc
     defaults = _defaults()
+    profile = _profile(raw)
     project = _table(raw, "project")
     base = project.get("base", DEFAULT_BASE)
     if not isinstance(base, str) or not base:
@@ -114,7 +210,15 @@ def parse_config(text: str) -> Config:
             argv=_argv(argv_value, f"checks.{name}.argv"),
             timeout_sec=_timeout(timeout_value, f"checks.{name}.timeout_sec"),
             security=name in SECURITY_CHECKS,
+            retries=_retries(body.get("retries", 0), f"checks.{name}.retries"),
+            build_argv=(
+                _argv(body["build_argv"], f"checks.{name}.build_argv")
+                if "build_argv" in body
+                else ()
+            ),
         )
+        if name != REGRESSION and checks[name].build_argv:
+            raise GatejigiError(f"{CONFIG_NAME} 의 build_argv 는 [checks.{REGRESSION}] 에만 가능")
     # Security checks exist whether or not the project mentions them.
     for name in SECURITY_CHECKS:
         if name not in checks:
@@ -135,6 +239,9 @@ def parse_config(text: str) -> Config:
         checks=dict(sorted(checks.items())),
         risk_paths=tuple(paths),
         staged_secrets_argv=tuple(defaults["secrets"]["staged_argv"]),
+        patterns=_patterns(raw, profile),
+        quarantine=_quarantine(raw),
+        criteria_paths=tuple(dict.fromkeys((*criteria_paths(), *profile["criteria"]))),
     )
 
 

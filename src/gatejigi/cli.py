@@ -67,6 +67,11 @@ def _build_parser() -> argparse.ArgumentParser:
             p.add_argument("--base", help="비교 기준 revision (기본: 설정의 project.base)")
         if spec.name == "verify":
             p.add_argument("--only", action="append", default=[], help="이 검사만 실행")
+            p.add_argument(
+                "--prove-regression",
+                action="store_true",
+                help="회귀 증명 실행: 바뀐 테스트가 base 에서 실패하고 현재 트리에서 통과하는지",
+            )
         if spec.name == "gate":
             p.add_argument("--branch", help="작업 문서를 찾을 브랜치 이름 (기본: 현재 브랜치)")
             p.add_argument("--ci", action="store_true", help="CI 기준으로 판정")

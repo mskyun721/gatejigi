@@ -6,3 +6,20 @@ dirs_any = ["src/main/kotlin"]
 
 [tools]
 required = ["git"]
+
+[tests]
+paths = ["**/src/test/**", "**/src/*Test/**", "**/*Test.kt", "**/*Tests.kt", "**/*Spec.kt"]
+function = '''(?m)^[ \t]*(?:suspend[ \t]+)?fun[ \t]+(?P<name>`[^`\n]+`|\w+)|\b(?:test|it|should|expect|scenario|then)\([ \t]*"(?P<title>[^"\n]+)'''
+assertion = '''\bassert\w*\b|\bexpect\w*[ \t]*[({]|\bshould\w*\b|\bverify[ \t]*[({]|\bcoVerify[ \t]*[({]|\.expectStatus\(|\.expectBody\('''
+skip = '''@Disabled\w*|@Ignore\b|@Enabled\w+|\bassume\w*[ \t]*[({]|\bx(?:test|it|should|context|describe|given|scenario)\(|\b(?:test|it|should|context|describe|given|scenario)\([ \t]*"!|\.config\([^)\n]{0,200}enabled[ \t]*=[ \t]*false'''
+suppress = '''@Suppress\w*\(|@file:Suppress\(|//[ \t]*ktlint-disable|NOSONAR'''
+
+[criteria]
+paths = [
+    "detekt.yml",
+    "config/detekt/**",
+    "**/detekt-baseline*.xml",
+    ".editorconfig",
+    "**/konsist/**",
+    "**/archunit*.properties",
+]

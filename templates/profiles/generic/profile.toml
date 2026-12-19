@@ -6,3 +6,37 @@ dirs_any = []
 
 [tools]
 required = ["git"]
+
+# 테스트 약화 감지에 쓰는 패턴. 프로젝트는 gatejigi.toml 의 [tests] 로 바꿀 수 있음.
+[tests]
+paths = [
+    "**/test/**",
+    "**/tests/**",
+    "**/__tests__/**",
+    "**/test_*.*",
+    "**/*_test.*",
+    "**/*Test.*",
+    "**/*Tests.*",
+    "**/*.test.*",
+    "**/*.spec.*",
+]
+function = '''(?m)^[ \t]*(?:async[ \t]+)?(?:def|fun|func|function)[ \t]+(?P<name>`[^`\n]+`|\w+)|\b(?:it|test)\([ \t]*["'](?P<title>[^"'\n]+)'''
+assertion = '''\bassert\w*\b|\bexpect\w*[ \t]*\(|\.should\w*\b|\bshould\w*[ \t]*[({]|\bverify[ \t]*[({]|\brequire\.\w+\('''
+skip = '''@Disabled\b|@Ignore\b|@(?:\w+\.)*mark\.(?:skip|xfail)|\bpytestmark[ \t]*=|\bpytest\.skip\(|@unittest\.skip|\.skipTest\(|\b(?:it|test|describe)\.(?:skip|only|todo)\(|\b[xf](?:it|describe|test)\(|\bt\.Skip\w*\(|#\[ignore'''
+suppress = '''@Suppress\w*\(|#[ \t]*noqa\b|#[ \t]*type:[ \t]*ignore|//[ \t]*nolint|eslint-disable|@ts-ignore|@ts-expect-error|#\[allow\(|NOSONAR|pragma: no cover'''
+
+# 바뀌면 사람 확인이 필요한 규칙 설정 파일 (templates/defaults/checks.toml 의 목록에 더해짐).
+[criteria]
+paths = [
+    "pytest.ini",
+    "tox.ini",
+    "setup.cfg",
+    "**/conftest.py",
+    "ruff.toml",
+    ".ruff.toml",
+    "jest.config.*",
+    "vitest.config.*",
+    ".eslintrc*",
+    "eslint.config.*",
+    ".golangci.*",
+]
