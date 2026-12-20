@@ -25,6 +25,7 @@ secret = [
     "service-account*.json",
     ".docker/config.json",
     ".kube/config",
+    ".config/anthropic/**",
 ]
 secret_except = ["*.example", "*.sample", "*.template", "*.dist", "*.pub"]
 # 수정할 때 사용자 확인이 필요한 파일. 프로젝트 최상위 기준 경로.

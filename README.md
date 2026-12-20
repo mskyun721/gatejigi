@@ -1,7 +1,7 @@
 # gatejigi
 
 코딩 에이전트의 개발 작업에 기획·검증·보안 gate 를 붙이는 스킬 묶음과 작은 CLI.
-강제는 CLI, git hook, CI 에 있어 어느 호스트로 작업해도 같은 검사를 거친다.
+강제는 CLI, git hook, CI 에 있어 어느 호스트로 작업해도, 호스트 없이 모델 API 로 실행해도 같은 검사를 거친다.
 
 ## 설치
 
@@ -191,6 +191,37 @@ guard hook 은 우회할 수 있으므로 호스트의 권한 설정을 함께 �
 | gemini | 없음 | 미지원 |
 | copilot | 없음 | 미지원 |
 
+## API 로 실행
+
+CLI 호스트 없이 모델 API 로 작업을 실행한다. 같은 guard 규칙과 gate 를 거친다.
+
+```bash
+uv tool install "gatejigi[api] @ git+https://github.com/mskyun721/gatejigi"
+ant auth login            # 또는 ANTHROPIC_API_KEY 설정
+cd <대상 프로젝트>
+gatejigi run "주문 조회 API 에 기간 필터를 추가"
+```
+
+- 인증은 Claude API 의 방식을 그대로 쓴다. `ant auth login` 은 Claude Console 계정이 필요하며 사용량은 Console 조직에 청구된다. CI 처럼 브라우저가 없는 곳은 `ANTHROPIC_API_KEY` 를 그 환경의 비밀 저장소에 둔다.
+- 모델이 쓰는 도구는 파일 읽기·목록·검색, 파일 쓰기·수정, 명령 실행 여섯 가지다. 파일 도구는 프로젝트 안의 경로만 다룬다.
+- 모든 도구 호출은 guard hook 과 같은 규칙으로 판별한다. 거부 대상은 실행하지 않고, 사용자 확인 대상은 터미널에서 묻는다. 대화형 터미널이 아니면 확인 대상은 실행하지 않는다.
+- `git push`, PR 생성, 배포 명령은 gate 가 통과해야 확인 단계로 넘어간다.
+- 모델이 실행하는 명령에는 API 인증 환경 변수를 넘기지 않는다.
+- 프로젝트의 `AGENTS.md` 와 설치된 스킬 목록을 지침으로 준다.
+- 실행마다 모델, 턴 수, 토큰 사용량, 도구 호출 수를 `.gatejigi/runs/` 에 기록한다. 작업 내용, 소스, 도구 출력은 기록하지 않는다.
+
+| 옵션 | 뜻 | 기본값 |
+|---|---|---|
+| `--task-file <파일>` | 작업 내용을 파일에서 읽음 (`-` 는 표준 입력) | |
+| `--model <ID>` | 모델. 환경 변수 `GATEJIGI_MODEL` 로도 지정 | `claude-opus-5-5` |
+| `--effort <단계>` | `low`, `medium`, `high`, `xhigh`, `max` | `high` |
+| `--max-turns <수>` | 모델 요청 횟수 상한 | 60 |
+| `--provider <이름>` | 모델 제공자. 현재 `anthropic` | `anthropic` |
+
+- 종료 코드는 모델이 작업을 끝냈으면 0, 턴 상한·거절·출력 잘림·API 오류면 1 이다. 판정은 `gatejigi gate` 로 따로 확인한다.
+- 안전 분류기가 요청을 거절하면 API 가 같은 요청을 다른 모델로 이어서 처리한다(지원 모델만). 답한 모델은 기록의 `answered_by` 에 남는다.
+- 명령 실행은 격리되지 않는다. guard 규칙은 실수를 일찍 막는 장치이므로, 신뢰하지 않는 저장소는 컨테이너 같은 격리 환경에서 실행한다.
+
 ## 되돌리기
 
 ```bash
@@ -210,6 +241,7 @@ gatejigi uninstall
 | `gatejigi update` | 관리 파일을 새 버전으로 갱신 | 준비 중 |
 | `gatejigi verify` | 검사를 실행하고 증거를 기록 | 사용 가능 |
 | `gatejigi gate` | 증거로 통과 여부를 판정 | 사용 가능 |
+| `gatejigi run` | CLI 호스트 없이 모델 API 로 작업을 실행 | 사용 가능 |
 | `gatejigi skill` | 스킬 점검 (skill vet) | 준비 중 |
 | `gatejigi eval` | 스킬 변경 실험과 호스트 스모크 | 준비 중 |
 | `gatejigi usage` | 토큰·비용 사용량 조회 | 준비 중 |
@@ -236,7 +268,7 @@ gatejigi uninstall
 ## 개발
 
 ```bash
-uv sync
+uv sync --all-extras
 uv run pytest
 sh scripts/smoke_install.sh
 ```

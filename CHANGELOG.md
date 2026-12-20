@@ -1,5 +1,12 @@
 # Changelog
 
+## 0.6.0
+
+- `gatejigi run`: CLI 호스트 없이 모델 API 로 작업 실행. 제공자는 Claude API (`anthropic`), 선택 설치 `gatejigi[api]`
+- 도구 호출마다 guard 규칙 적용: 비밀 파일·프로젝트 밖 경로 거부, 기준 파일 수정은 터미널에서 확인, push·PR·배포는 gate 통과 후 확인
+- 실행 기록 `.gatejigi/runs/`: 모델, 턴 수, 토큰 사용량, 도구 호출 수
+- guard 의 비밀 파일 목록에 `.config/anthropic/` 추가
+
 ## 0.4.0
 
 - 테스트 약화 감지: 테스트 파일·함수 삭제, 건너뛰기 표시 추가, 단언 감소, 억제 주석 추가, 검사 삭제·timeout 축소·격리 목록 추가를 gate 가 "사람 확인 필요" 로 출력

@@ -10,6 +10,11 @@ dynamic = ["version"]
 [project.scripts]
 gatejigi = "gatejigi.cli:main"
 
+[project.optional-dependencies]
+api = [
+    "anthropic>=2.23.0",
+]
+
 [build-system]
 requires = ["hatchling"]
 build-backend = "hatchling.build"

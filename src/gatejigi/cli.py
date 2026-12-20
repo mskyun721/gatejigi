@@ -4,6 +4,7 @@ from collections.abc import Callable
 from typing import NamedTuple
 
 from gatejigi import __version__
+from gatejigi.agent.commands import DEFAULT_EFFORT, DEFAULT_MAX_TURNS, EFFORTS, PROVIDERS, cmd_run
 from gatejigi.checks.commands import cmd_gate, cmd_hook, cmd_verify
 from gatejigi.errors import GatejigiError
 from gatejigi.hosts import guard_hosts
@@ -35,6 +36,7 @@ COMMANDS: dict[str, CommandSpec] = {
         CommandSpec("update", "관리 파일을 새 버전으로 갱신", "P0.5", None),
         CommandSpec("verify", "검사를 실행하고 증거를 기록", None, cmd_verify),
         CommandSpec("gate", "증거로 통과 여부를 판정", None, cmd_gate),
+        CommandSpec("run", "CLI 호스트 없이 모델 API 로 작업을 실행", None, cmd_run),
         CommandSpec("skill", "스킬 점검 (skill vet)", "P2", None),
         CommandSpec("eval", "스킬 변경 실험과 호스트 스모크", "P3", None),
         CommandSpec("usage", "토큰·비용 사용량 조회", "P6", None),
@@ -51,7 +53,7 @@ def _build_parser() -> argparse.ArgumentParser:
     for spec in COMMANDS.values():
         label = spec.summary if spec.handler else f"{spec.summary} (준비 중)"
         p = sub.add_parser(spec.name, help=label, description=label)
-        if spec.name in ("setup", "doctor", "uninstall", "verify", "gate", "hook"):
+        if spec.name in ("setup", "doctor", "uninstall", "verify", "gate", "hook", "run"):
             p.add_argument("--root", default=".", help="대상 프로젝트 경로 (기본: 현재 디렉터리)")
         if spec.name in ("setup", "uninstall"):
             p.add_argument("--yes", action="store_true", help="확인 없이 적용")
@@ -71,6 +73,15 @@ def _build_parser() -> argparse.ArgumentParser:
                 "--prove-regression",
                 action="store_true",
                 help="회귀 증명 실행: 바뀐 테스트가 base 에서 실패하고 현재 트리에서 통과하는지",
+            )
+        if spec.name == "run":
+            p.add_argument("task", nargs="?", help="시킬 작업")
+            p.add_argument("--task-file", help="작업 내용을 담은 파일 ('-' 는 표준 입력)")
+            p.add_argument("--provider", choices=tuple(PROVIDERS), default="anthropic")
+            p.add_argument("--model", help="모델 ID (기본: GATEJIGI_MODEL 또는 제공자 기본값)")
+            p.add_argument("--effort", choices=EFFORTS, default=DEFAULT_EFFORT)
+            p.add_argument(
+                "--max-turns", type=int, default=DEFAULT_MAX_TURNS, help="모델 요청 횟수 상한"
             )
         if spec.name == "gate":
             p.add_argument("--branch", help="작업 문서를 찾을 브랜치 이름 (기본: 현재 브랜치)")
