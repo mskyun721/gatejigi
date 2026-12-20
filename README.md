@@ -255,7 +255,20 @@ gatejigi skill check                        # 기록과 실제 파일 대조
 [guard]
 confirm = ['^\./scripts/deploy\b']   # 사용자 확인
 deny = ['\bprod-db\b']               # 거부
+
+[[guard.rule]]
+id = "migrations"
+target = "path"                      # command 또는 path
+pattern = "db/migration/**"          # command 는 정규식, path 는 프로젝트 기준 glob
+action = "ask"                       # ask 또는 deny
+reason = "적용된 마이그레이션 수정"
 ```
+
+- `[[guard.rule]]` 은 식별자와 사유를 붙인 규칙이다. 걸리면 `<id>: <사유>` 가 출력된다.
+- `target = "path"` 규칙은 파일 도구와 명령의 파일 인자에 같이 적용된다. `deny` 는 읽기·쓰기를 모두 거부하고, `ask` 는 수정할 때만 확인한다.
+- 기본 규칙을 끄거나 낮추는 값은 없다.
+- 규칙은 작업 트리와 base 의 `gatejigi.toml` 을 합쳐 적용한다. 새로 적은 규칙은 바로 적용되고, 지운 규칙은 base 에서 빠질 때까지 계속 적용된다.
+- 규칙 추가·변경·삭제는 `gate` 의 "사람 확인 필요" 에 나온다.
 
 | 호스트 | guard hook |
 |---|---|
