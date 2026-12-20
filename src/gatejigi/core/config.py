@@ -88,6 +88,17 @@ class VetAllow:
 
 
 @dataclass(frozen=True)
+class GuardRule:
+    """A guard rule the project adds. target 'command' takes a regex, 'path' a glob."""
+
+    id: str
+    target: Literal["command", "path"]
+    pattern: str
+    action: Literal["ask", "deny"]
+    reason: str
+
+
+@dataclass(frozen=True)
 class Quarantine:
     check: str
     reason: str
@@ -105,6 +116,7 @@ class Config:
     criteria_paths: tuple[str, ...]
     dependencies: Dependencies
     security: SecurityPatterns
+    guard: tuple[GuardRule, ...]
     vet_paths: tuple[str, ...]
     vet_allow: tuple[VetAllow, ...]
 
@@ -244,6 +256,52 @@ def _vet(raw: dict) -> tuple[tuple[str, ...], tuple[VetAllow, ...]]:
     return paths, tuple(allow)
 
 
+def parse_guard(raw: dict) -> tuple[GuardRule, ...]:
+    """Project guard rules. There is no value here that switches a default rule off."""
+    section = _table(raw, "guard")
+    rules: list[GuardRule] = []
+    for key, action in (("deny", "deny"), ("confirm", "ask")):
+        patterns = section.get(key, [])
+        if not isinstance(patterns, list) or not all(isinstance(p, str) and p for p in patterns):
+            raise GatejigiError(f"{CONFIG_NAME} 의 guard.{key} 는 정규식 배열이어야 함")
+        for index, pattern in enumerate(patterns):
+            rules.append(
+                GuardRule(f"project-{key}-{index}", "command", pattern, action, "프로젝트 규칙")
+            )
+    entries = section.get("rule", [])
+    if not isinstance(entries, list):
+        raise GatejigiError(f"{CONFIG_NAME} 의 guard.rule 은 [[guard.rule]] 배열이어야 함")
+    for entry in entries:
+        fields = entry if isinstance(entry, dict) else {}
+        name, target, pattern, action, reason = (
+            fields.get(k) for k in ("id", "target", "pattern", "action", "reason")
+        )
+        if not all(isinstance(v, str) and v.strip() for v in (name, pattern, reason)):
+            raise GatejigiError(
+                f"{CONFIG_NAME} 의 guard.rule 항목에는 id, target, pattern, action, reason 필요"
+            )
+        if not _CHECK_NAME.fullmatch(name):
+            raise GatejigiError(
+                f"{CONFIG_NAME} 의 guard.rule id 는 영문·숫자·-·_ 만 가능: {name!r}"
+            )
+        if target not in ("command", "path"):
+            raise GatejigiError(f"{CONFIG_NAME} 의 guard.rule {name}: target 은 command 또는 path")
+        if action not in ("ask", "deny"):
+            raise GatejigiError(f"{CONFIG_NAME} 의 guard.rule {name}: action 은 ask 또는 deny")
+        if any(rule.id == name for rule in rules):
+            raise GatejigiError(f"{CONFIG_NAME} 의 guard.rule id 중복: {name}")
+        rules.append(GuardRule(name, target, pattern, action, " ".join(reason.split())))
+    for rule in rules:
+        if rule.target == "command":
+            try:
+                re.compile(rule.pattern)
+            except re.error as exc:
+                raise GatejigiError(
+                    f"{CONFIG_NAME} 의 guard 규칙 {rule.id} 정규식 오류: {exc}"
+                ) from exc
+    return tuple(rules)
+
+
 def _patterns(raw: dict, profile: dict) -> Patterns:
     merged = {**profile["tests"], **_table(raw, "tests")}
     paths = merged.get("paths", [])
@@ -348,6 +406,7 @@ def parse_config(text: str) -> Config:
         criteria_paths=tuple(dict.fromkeys((*criteria_paths(), *profile["criteria"]))),
         dependencies=_dependencies(raw, profile),
         security=_security(raw, profile),
+        guard=parse_guard(raw),
         vet_paths=vet_paths,
         vet_allow=vet_allow,
     )

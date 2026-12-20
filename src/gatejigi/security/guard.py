@@ -12,8 +12,15 @@ from dataclasses import dataclass
 from pathlib import Path
 from typing import Literal
 
-from gatejigi.core.config import CONFIG_NAME, criteria_paths
+from gatejigi.core.config import (
+    CONFIG_NAME,
+    DEFAULT_BASE,
+    GuardRule,
+    criteria_paths,
+    parse_guard,
+)
 from gatejigi.core.gate import match_path
+from gatejigi.core.git import resolve_rev, show_file
 from gatejigi.errors import GatejigiError
 from gatejigi.resources import data_root
 
@@ -49,6 +56,16 @@ class Rule:
 
 
 @dataclass(frozen=True)
+class PathRule:
+    """A project rule on file paths: deny refuses any access, ask confirms a write."""
+
+    id: str
+    action: Literal["deny", "ask"]
+    reason: str
+    pattern: str
+
+
+@dataclass(frozen=True)
 class Rules:
     secret: tuple[str, ...]
     secret_except: tuple[str, ...]
@@ -65,6 +82,7 @@ class Rules:
     wrapper_subcommands: dict[str, frozenset[str]]
     value_flags: dict[str, frozenset[str]]
     rules: tuple[Rule, ...]
+    paths: tuple[PathRule, ...] = ()  # project rules, matched against project-relative paths
     protected_dirs: tuple[Path, ...] = ()  # absolute directories, e.g. the real git hooks dir
 
 
@@ -93,29 +111,55 @@ def _rule(raw: dict, where: str) -> Rule:
     )
 
 
-def _project_rules(root: Path | None) -> list[Rule]:
-    """Patterns a project adds in its config. They can only add rules, never remove one."""
+def _parsed(text: str) -> dict:
+    try:
+        raw = tomllib.loads(text)
+    except tomllib.TOMLDecodeError as exc:
+        raise GatejigiError(f"{CONFIG_NAME} 을 읽을 수 없음: {exc}") from exc
+    return raw
+
+
+def _project_rules(root: Path | None) -> list[GuardRule]:
+    """Rules the project adds, from its working copy and from its base revision.
+
+    A rule can only add a restriction, so one that the working copy adds applies at once, and
+    one that the working copy drops keeps applying until the base drops it too.
+    """
     path = root / CONFIG_NAME if root else None
-    if path is None or not path.is_file():
+    if root is None or path is None or not path.is_file():
         return []
     try:
-        raw = tomllib.loads(path.read_text(encoding="utf-8"))
-    except (tomllib.TOMLDecodeError, UnicodeDecodeError) as exc:
+        raw = _parsed(path.read_text(encoding="utf-8"))
+    except UnicodeDecodeError as exc:
         raise GatejigiError(f"{CONFIG_NAME} 을 읽을 수 없음: {exc}") from exc
-    section = raw.get("guard", {})
-    if not isinstance(section, dict):
-        raise GatejigiError(f"{CONFIG_NAME} 의 [guard] 형식이 잘못됨")
-    rules = []
-    for key, action in (("deny", "deny"), ("confirm", "ask")):
-        patterns = section.get(key, [])
-        if not isinstance(patterns, list):
-            raise GatejigiError(f"{CONFIG_NAME} 의 guard.{key} 는 정규식 배열이어야 함")
-        for index, pattern in enumerate(patterns):
-            where = f"{CONFIG_NAME} 의 guard.{key}[{index}]"
-            rules.append(
-                Rule(f"project-{key}-{index}", action, "프로젝트 규칙", text=_regex(pattern, where))
-            )
+    rules = list(parse_guard(raw))
+    project = raw.get("project", {})
+    base_name = project.get("base", DEFAULT_BASE) if isinstance(project, dict) else DEFAULT_BASE
+    try:
+        base_rev = resolve_rev(root, base_name) if isinstance(base_name, str) else None
+        base_text = show_file(root, base_rev, CONFIG_NAME) if base_rev else None
+    except GatejigiError:
+        base_text = None  # not a repository: the working copy is all there is
+    if base_text:
+        try:
+            merged = parse_guard(_parsed(base_text))
+        except GatejigiError:
+            merged = ()  # a base that no longer parses cannot be fixed from here
+        for rule in merged:
+            if rule not in rules:
+                rules.append(rule)
     return rules
+
+
+def _split(project: list[GuardRule]) -> tuple[list[Rule], list[PathRule]]:
+    commands, paths = [], []
+    for rule in project:
+        reason = rule.reason if rule.id.startswith("project-") else f"{rule.id}: {rule.reason}"
+        if rule.target == "command":
+            commands.append(Rule(rule.id, rule.action, reason, text=re.compile(rule.pattern)))
+        else:
+            paths.append(PathRule(rule.id, rule.action, reason, rule.pattern.lower()))
+    return commands, paths
 
 
 def load_rules(root: Path | None = None) -> Rules:
@@ -123,6 +167,7 @@ def load_rules(root: Path | None = None) -> Rules:
     raw = tomllib.loads(path.read_text(encoding="utf-8"))
     files, commands = raw["files"], raw["commands"]
     shells = frozenset(commands["shells"])
+    project_commands, project_paths = _split(_project_rules(root))
     return Rules(
         secret=tuple(p.lower() for p in files["secret"]),
         secret_except=tuple(p.lower() for p in files["secret_except"]),
@@ -139,7 +184,8 @@ def load_rules(root: Path | None = None) -> Rules:
         wrapper_subcommands={k: frozenset(v) for k, v in commands["wrapper_subcommands"].items()},
         value_flags={k: frozenset(v) for k, v in commands["value_flags"].items()},
         rules=tuple(_rule(r, f"rule[{i}]") for i, r in enumerate(raw["rule"]))
-        + tuple(_project_rules(root)),
+        + tuple(project_commands),
+        paths=tuple(project_paths),
     )
 
 
@@ -173,43 +219,71 @@ def _is_secret(rules: Rules, path: Path) -> bool:
     return False
 
 
-def _is_protected(rules: Rules, root: Path, path: Path) -> bool:
-    if any(path == d or d in path.parents for d in rules.protected_dirs):
-        return True
+def _relative(root: Path, path: Path) -> str | None:
+    """Project-relative path in lower case: the file system may ignore case."""
     try:
         rel = path.relative_to(Path(os.path.realpath(root))).as_posix()
     except ValueError:
         try:
             rel = path.relative_to(root).as_posix()
         except ValueError:
-            return False
-    # The file system may ignore case, so the comparison does too.
-    rel = rel.lower()
+            return None
+    return rel.lower()
+
+
+def _is_protected(rules: Rules, root: Path, path: Path) -> bool:
+    if any(path == d or d in path.parents for d in rules.protected_dirs):
+        return True
+    rel = _relative(root, path)
+    if rel is None:
+        return False
     return any(
         match_path(pattern, rel) or (pattern.endswith("/**") and rel == pattern[:-3])
         for pattern in rules.protected
     )
 
 
-def classify_path(rules: Rules, root: Path, cwd: Path, raw: str) -> str | None:
-    """'secret', 'protected' or None for a path an agent named."""
-    raw = raw.replace("\x00", "")
-    if not raw:
-        return None
-    forms = _forms(raw, cwd)
-    if any(_is_secret(rules, form) for form in forms):
-        return "secret"
-    if any(_is_protected(rules, root, form) for form in forms):
-        return "protected"
+def _project_path(rules: Rules, root: Path, forms: list[Path], action: str) -> PathRule | None:
+    for form in forms:
+        rel = _relative(root, form)
+        if rel is None:
+            continue
+        for rule in rules.paths:
+            if rule.action == action and match_path(rule.pattern, rel):
+                return rule
     return None
 
 
+def _classify(rules: Rules, root: Path, cwd: Path, raw: str) -> tuple[str | None, str | None]:
+    """(kind, reason). A project rule gives its own reason; a default rule gives None."""
+    raw = raw.replace("\x00", "")
+    if not raw:
+        return None, None
+    forms = _forms(raw, cwd)
+    if any(_is_secret(rules, form) for form in forms):
+        return "secret", None
+    denied = _project_path(rules, root, forms, "deny")
+    if denied:
+        return "secret", denied.reason
+    if any(_is_protected(rules, root, form) for form in forms):
+        return "protected", None
+    asked = _project_path(rules, root, forms, "ask")
+    if asked:
+        return "protected", asked.reason
+    return None, None
+
+
+def classify_path(rules: Rules, root: Path, cwd: Path, raw: str) -> str | None:
+    """'secret', 'protected' or None for a path an agent named."""
+    return _classify(rules, root, cwd, raw)[0]
+
+
 def check_path(rules: Rules, root: Path, cwd: Path, raw: str, *, write: bool) -> list[Finding]:
-    kind = classify_path(rules, root, cwd, raw)
+    kind, reason = _classify(rules, root, cwd, raw)
     if kind == "secret":
-        return [Finding("deny", f"비밀 파일 접근: {Path(raw).name}")]
+        return [Finding("deny", reason or f"비밀 파일 접근: {Path(raw).name}")]
     if kind == "protected" and write:
-        return [Finding("ask", f"판정 기준·hook 파일 수정: {Path(raw).name}")]
+        return [Finding("ask", reason or f"판정 기준·hook 파일 수정: {Path(raw).name}")]
     return []
 
 
@@ -369,18 +443,18 @@ def _check(rules: Rules, root: Path, cwd: Path, command: str, depth: int) -> lis
             parsed.append((op, program))
         args = raw_tokens if redirect else tokens[1:]
 
-        kinds = {
-            classify_path(rules, root, cwd, candidate)
-            for candidate in _path_candidates(rules, program, args)
-        }
+        named = _path_candidates(rules, program, args)
         if redirect or program in (".", "source"):
-            kinds |= {classify_path(rules, root, cwd, t) for t in raw_tokens[:1]}
-        if "secret" in kinds and (redirect or program not in rules.name_only):
-            findings.append(Finding("deny", "비밀 파일 접근"))
-        if "protected" in kinds and (
-            (redirect and ">" in op) or (program and program not in rules.readers)
-        ):
-            findings.append(Finding("ask", "판정 기준·hook 파일 수정"))
+            named = [*named, *raw_tokens[:1]]
+        found = {_classify(rules, root, cwd, candidate) for candidate in named}
+        if redirect or program not in rules.name_only:
+            for reason in sorted({r or "비밀 파일 접근" for k, r in found if k == "secret"}):
+                findings.append(Finding("deny", reason))
+        if (redirect and ">" in op) or (program and program not in rules.readers):
+            for reason in sorted(
+                {r or "판정 기준·hook 파일 수정" for k, r in found if k == "protected"}
+            ):
+                findings.append(Finding("ask", reason))
 
         for arg in [*raw_tokens] if redirect else args:
             if "$(" in arg:

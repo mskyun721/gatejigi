@@ -1,5 +1,5 @@
 {
   "name": "gatejigi",
-  "version": "0.7.0",
+  "version": "0.8.0",
   "description": "개발 작업의 기획·검증·보안 gate 를 위한 스킬 묶음과 CLI"
 }

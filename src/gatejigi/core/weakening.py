@@ -146,6 +146,15 @@ def find_config_weakening(judged: Config, current: Config) -> list[str]:
         acks.append("보안 통제 패턴 변경: [security]")
     if current.dependencies != judged.dependencies:
         acks.append("의존성 파일 패턴 변경: [dependencies]")
+    proposed_rules = {rule.id: rule for rule in current.guard}
+    for rule in judged.guard:
+        if rule.id not in proposed_rules:
+            acks.append(f"guard 규칙 삭제: {rule.id}")
+    known_rules = {rule.id: rule for rule in judged.guard}
+    for rule in current.guard:
+        if known_rules.get(rule.id) != rule:
+            verb = "변경" if rule.id in known_rules else "추가"
+            acks.append(f"guard 규칙 {verb}: {rule.id} ({rule.action}, {rule.reason})")
     accepted = set(judged.vet_allow)
     for allow in current.vet_allow:
         if allow not in accepted:
