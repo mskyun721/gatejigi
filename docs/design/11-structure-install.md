@@ -92,7 +92,7 @@ gatejigi setup
 | 3 | 확인 | 사용자 승인. `--yes` 로 생략, `--dry-run` 은 2에서 종료 |
 | 4 | `gatejigi.toml` 생성 | 탐지한 프로필의 템플릿 기반. 이미 있으면 건드리지 않음 |
 | 5 | 스킬 설치 | 탐지한 호스트 각각의 프로젝트 범위 위치에 복사 |
-| 6 | git hook 설치 | pre-commit, pre-push. 기존 hook 이 있으면 덮지 않고 연결 방법 안내 |
+| 6 | git hook 설치 | pre-commit, pre-push. 기존 hook 이 있으면 덮지 않고 연결 방법 안내. hook 관리 도구가 있으면 직접 설치하지 않고 그 도구 설정에 넣을 내용을 출력 |
 | 7 | CI workflow 추가 | 탐지한 CI 종류의 템플릿. 이미 있으면 건너뜀 |
 | 8 | `.gitignore` 갱신 | `.gatejigi/` 추가 |
 | 9 | 점검 | `gatejigi doctor` 실행, 부족한 외부 도구(스캐너 등)와 설치 방법 출력. 구조 문서가 없으면 `learn-project` 실행을 안내 (`12` 5절) |
@@ -103,6 +103,12 @@ gatejigi setup
   - 호스트의 권한·설정 파일: 권장 내용을 출력만 하고 사용자가 적용
   - 대상 프로젝트의 `AGENTS.md`·`CLAUDE.md` 본문: 권장 문단을 출력만 함
   - 대상 프로젝트 밖의 경로 (`--scope user` 를 명시한 경우 제외)
+- git hook 관리 도구 연동
+  - 감지 대상: `.pre-commit-config.yaml`, `lefthook.yml`, `.husky/`
+  - 감지되면 `.git/hooks/` 에 쓰지 않고, 해당 도구 설정에 넣을 `gatejigi hook <단계>` 호출을 출력. 그 설정 파일은 gatejigi 가 수정하지 않음
+  - pre-commit 용 hook 정의 파일을 gatejigi 저장소에 제공. 대상 프로젝트가 버전을 고정해 받으므로 실행 경로와 버전 어긋남 문제가 줄어듦
+  - `gatejigi doctor` 가 관리 도구 설정의 호출 유무와 고정 버전 일치를 확인
+  - 관리 도구가 없으면 직접 설치
 - 외부 스캐너(gitleaks 등)는 자동 설치하지 않음. `gatejigi doctor` 가 누락을 알리고, 누락된 검사는 `blocked` 로 기록. 보안 검사의 `blocked` 는 CI 에서 실패하므로 CI 템플릿은 스캐너를 버전 고정으로 설치 (`05` 2절·8절)
 - `gatejigi setup` 이 놓는 보안 파일: `THREAT-MODEL.md` 빈 틀, `CODEOWNERS` 예시(없을 때만), 최소 권한 workflow 템플릿
 
@@ -182,6 +188,5 @@ gatejigi setup
 ## 12. 구현자에게 맡기는 것
 
 - 패키지 빌드 도구와 패키지 데이터 포함 방식
-- 기존 git hook 관리 도구(pre-commit 프레임워크 등)가 있을 때의 연결 방식
 - `gatejigi.lock` 형식
 - 공개 저장소 이름과 패키지 이름 (현재 이름은 임시)

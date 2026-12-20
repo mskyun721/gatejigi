@@ -97,7 +97,7 @@ def test_fewer_assertions_need_a_look(repo):
 
 def test_suppression_comment_needs_a_look_anywhere(repo):
     (repo / "src/app.py").write_text("def add(a, b):  # noqa: E501\n    return a + b\n")
-    assert acks(repo) == ("억제 주석 추가: src/app.py",)
+    assert acks(repo) == ("억제 주석 추가: src/app.py", "테스트 변경 없는 로직 변경: 2줄")
 
 
 def test_binary_files_are_left_alone(repo):

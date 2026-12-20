@@ -5,3 +5,6 @@ __pycache__/
 .ruff_cache/
 .gatejigi/
 .superpowers/
+.env
+.env.*
+!.env.example

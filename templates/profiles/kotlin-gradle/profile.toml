@@ -9,10 +9,11 @@ required = ["git"]
 
 [tests]
 paths = ["**/src/test/**", "**/src/*Test/**", "**/*Test.kt", "**/*Tests.kt", "**/*Spec.kt"]
-function = '''(?m)^[ \t]*(?:suspend[ \t]+)?fun[ \t]+(?P<name>`[^`\n]+`|\w+)|\b(?:test|it|should|expect|scenario|then)\([ \t]*"(?P<title>[^"\n]+)'''
-assertion = '''\bassert\w*\b|\bexpect\w*[ \t]*[({]|\bshould\w*\b|\bverify[ \t]*[({]|\bcoVerify[ \t]*[({]|\.expectStatus\(|\.expectBody\('''
+function = '''(?m)^[ \t]*(?:suspend[ \t]+)?fun[ \t]+(?P<name>`[^`\n]+`|\w+)|\b(?:test|it|should|expect|scenario|then)\([ \t]*"(?P<title>[^"\n]+)|^[ \t]*"(?P<spec>[^"\n]+)"(?:\.config\([^)\n]*\))?[ \t]*(?:-[ \t]*)?\{'''
+assertion = '''\bassert\w*\b|\bexpect\w*[ \t]*[({]|\bshould\w*\b|\bverify[ \t]*[({]|\bcoVerify[ \t]*[({]|\.expectStatus\(|\.expectBody\(|\b(?:checkAll|forAll|forNone)[ \t]*[(<{]'''
 skip = '''@Disabled\w*|@Ignore\b|@Enabled\w+|\bassume\w*[ \t]*[({]|\bx(?:test|it|should|context|describe|given|scenario)\(|\b(?:test|it|should|context|describe|given|scenario)\([ \t]*"!|\.config\([^)\n]{0,200}enabled[ \t]*=[ \t]*false'''
 suppress = '''@Suppress\w*\(|@file:Suppress\(|//[ \t]*ktlint-disable|NOSONAR'''
+swallow = '''\bcatch[ \t]*\([^)\n]*\)[ \t]*\{\s*\}|\bcatch[ \t]*\([^)\n]*\)[ \t]*\{[ \t]*(?:null|Unit|false|emptyList\(\))[ \t]*\}|\.getOrNull\(\)|\.getOrDefault\(|\.onErrorResume[ \t]*\{[^}\n]{0,80}(?:Mono|Flux)\.empty\(\)|\.onErrorReturn\(|\.onErrorComplete\(|\.onErrorContinue[ \t]*[({]'''
 
 [criteria]
 paths = [
@@ -23,3 +24,20 @@ paths = [
     "**/konsist/**",
     "**/archunit*.properties",
 ]
+
+[dependencies]
+manifests = [
+    "**/build.gradle.kts",
+    "**/build.gradle",
+    "**/settings.gradle.kts",
+    "**/settings.gradle",
+    "**/libs.versions.toml",
+    "buildSrc/**",
+]
+locks = ["**/gradle.lockfile", "**/verification-metadata.xml"]
+floating = ''':\+["')]|\d\.\+["')]|\blatest\.(?:release|integration)\b|["']latest["']|[:"'][\[(][^"'\n,]*,[^"'\n]*[\])]["']'''
+
+[security]
+controls = '''@(?:PreAuthorize|PostAuthorize|PreFilter|PostFilter|Secured|RolesAllowed|Valid|Validated|AuthenticationPrincipal)\b|\.(?:authenticated|hasRole|hasAnyRole|hasAuthority|hasAnyAuthority|access|denyAll)[ \t]*\(|\bauthorizeExchange\b|\bauthorizeHttpRequests\b|\boauth2ResourceServer\b'''
+disables = '''\.permitAll[ \t]*\(|\bcsrf[ \t]*\{[^}\n]{0,40}disable|\.csrf\(\)\.disable\(\)|\bcors[ \t]*\{[^}\n]{0,40}disable|allowedOrigins[ \t]*=[ \t]*listOf\([ \t]*"\*"|addAllowedOrigin(?:Pattern)?\([ \t]*"\*"|\bweb\.ignoring\(|InsecureTrustManagerFactory|TrustAll\w*|NoopHostnameVerifier|ALLOW_ALL_HOSTNAME_VERIFIER|@Suppress\w*\([^)\n]*(?:Security|Injection)'''
+

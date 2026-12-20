@@ -102,7 +102,7 @@ def test_only_reruns_selected_check_and_keeps_the_rest(project, tmp_path_factory
     second = run_verify(project, criteria, only=["unit"])
     assert second.results["unit"].status == "passed"
     assert second.results["static"] == first.results["static"]
-    assert set(second.results) == {"conflicts", "secrets", "static", "unit"}
+    assert set(second.results) == {"conflicts", "secrets", "skills", "static", "unit"}
 
 
 def test_only_rejects_unknown_check(project):

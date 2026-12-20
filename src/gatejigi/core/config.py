@@ -17,10 +17,10 @@ DEFAULT_BASE = "origin/main"
 DEFAULT_TIMEOUT_SEC = 300
 REQUIRED_SLOTS = ("static", "unit")
 SECURITY_CHECKS = ("secrets",)
-BUILTIN_CHECKS = ("conflicts",)
+BUILTIN_CHECKS = ("conflicts", "skills")
 REGRESSION = "regression"  # required only for fix work, run on request
 FALLBACK_PROFILE = "generic"
-PATTERN_KEYS = ("function", "assertion", "skip", "suppress")
+PATTERN_KEYS = ("function", "assertion", "skip", "suppress", "swallow")
 _CHECK_NAME = re.compile(r"[A-Za-z0-9][A-Za-z0-9_-]*")
 
 
@@ -57,6 +57,34 @@ class Patterns:
     assertion: re.Pattern[str]
     skip: re.Pattern[str]
     suppress: re.Pattern[str]
+    swallow: re.Pattern[str]  # an error taken and dropped, outside tests
+
+
+@dataclass(frozen=True)
+class SecurityPatterns:
+    """What a security control looks like in code, and what switching one off looks like."""
+
+    controls: re.Pattern[str]
+    disables: re.Pattern[str]
+
+
+@dataclass(frozen=True)
+class Dependencies:
+    """Which files declare dependencies, which pin them, and what an unpinned version looks like."""
+
+    manifests: tuple[str, ...]
+    locks: tuple[str, ...]
+    floating: re.Pattern[str]
+
+
+@dataclass(frozen=True)
+class VetAllow:
+    """A skill-vet finding a reviewer accepted, until the day it expires."""
+
+    path: str
+    rule: str
+    reason: str
+    expires: str
 
 
 @dataclass(frozen=True)
@@ -75,6 +103,10 @@ class Config:
     patterns: Patterns
     quarantine: tuple[Quarantine, ...]
     criteria_paths: tuple[str, ...]
+    dependencies: Dependencies
+    security: SecurityPatterns
+    vet_paths: tuple[str, ...]
+    vet_allow: tuple[VetAllow, ...]
 
 
 @dataclass(frozen=True)
@@ -136,7 +168,80 @@ def _profile(raw: dict) -> dict:
     return {
         "tests": {**fallback.get("tests", {}), **chosen.get("tests", {})},
         "criteria": chosen.get("criteria", {}).get("paths", []),
+        "dependencies": {**fallback.get("dependencies", {}), **chosen.get("dependencies", {})},
+        "security": {**fallback.get("security", {}), **chosen.get("security", {})},
     }
+
+
+def _globs(value: object, where: str) -> tuple[str, ...]:
+    if not isinstance(value, list) or not all(isinstance(p, str) and p for p in value):
+        raise GatejigiError(f"{CONFIG_NAME} 의 {where} 는 문자열 배열이어야 함")
+    return tuple(value)
+
+
+def _dependencies(raw: dict, profile: dict) -> Dependencies:
+    merged = {**profile["dependencies"], **_table(raw, "dependencies")}
+    floating = merged.get("floating", "")
+    if not isinstance(floating, str) or not floating:
+        raise GatejigiError(
+            f"{CONFIG_NAME} 의 dependencies.floating 은 비어 있지 않은 정규식이어야 함"
+        )
+    try:
+        compiled = re.compile(floating)
+    except re.error as exc:
+        raise GatejigiError(f"{CONFIG_NAME} 의 dependencies.floating 정규식 오류: {exc}") from exc
+    return Dependencies(
+        _globs(merged.get("manifests", []), "dependencies.manifests"),
+        _globs(merged.get("locks", []), "dependencies.locks"),
+        compiled,
+    )
+
+
+def _security(raw: dict, profile: dict) -> SecurityPatterns:
+    merged = {**profile["security"], **_table(raw, "security")}
+    compiled = {}
+    for key in ("controls", "disables"):
+        value = merged.get(key, "")
+        if not isinstance(value, str) or not value:
+            raise GatejigiError(
+                f"{CONFIG_NAME} 의 security.{key} 는 비어 있지 않은 정규식이어야 함"
+            )
+        try:
+            compiled[key] = re.compile(value)
+        except re.error as exc:
+            raise GatejigiError(f"{CONFIG_NAME} 의 security.{key} 정규식 오류: {exc}") from exc
+    return SecurityPatterns(**compiled)
+
+
+def _day(value: object, where: str) -> str:
+    if isinstance(value, date):
+        value = value.isoformat()
+    try:
+        date.fromisoformat(value if isinstance(value, str) else "")
+    except ValueError as exc:
+        raise GatejigiError(f"{CONFIG_NAME} 의 {where} 날짜 형식 오류: {value}") from exc
+    return value
+
+
+def _vet(raw: dict) -> tuple[tuple[str, ...], tuple[VetAllow, ...]]:
+    """Paths the skill vet covers (the project can only add) and the findings it lets through."""
+    table = _table(raw, "vet")
+    defaults = _globs(_load_defaults()["vet"]["paths"], "vet.paths")
+    paths = tuple(dict.fromkeys((*defaults, *_globs(table.get("paths", []), "vet.paths"))))
+    entries = table.get("allow", [])
+    if not isinstance(entries, list):
+        raise GatejigiError(f"{CONFIG_NAME} 의 vet.allow 는 [[vet.allow]] 배열이어야 함")
+    allow = []
+    for entry in entries:
+        fields = entry if isinstance(entry, dict) else {}
+        path, rule, reason = (fields.get(k) for k in ("path", "rule", "reason"))
+        if not all(isinstance(v, str) and v.strip() for v in (path, rule, reason)):
+            raise GatejigiError(
+                f"{CONFIG_NAME} 의 vet.allow 항목에는 path, rule, reason, expires 필요"
+            )
+        expires = _day(fields.get("expires"), "vet.allow.expires")
+        allow.append(VetAllow(path, rule, reason.strip(), expires))
+    return paths, tuple(allow)
 
 
 def _patterns(raw: dict, profile: dict) -> Patterns:
@@ -231,9 +336,8 @@ def parse_config(text: str) -> Config:
             )
 
     risk = _table(raw, "risk")
-    paths = risk.get("paths", [])
-    if not isinstance(paths, list) or not all(isinstance(p, str) and p for p in paths):
-        raise GatejigiError(f"{CONFIG_NAME} 의 risk.paths 는 문자열 배열이어야 함")
+    paths = _globs(risk.get("paths", []), "risk.paths")
+    vet_paths, vet_allow = _vet(raw)
     return Config(
         base=base,
         checks=dict(sorted(checks.items())),
@@ -242,6 +346,10 @@ def parse_config(text: str) -> Config:
         patterns=_patterns(raw, profile),
         quarantine=_quarantine(raw),
         criteria_paths=tuple(dict.fromkeys((*criteria_paths(), *profile["criteria"]))),
+        dependencies=_dependencies(raw, profile),
+        security=_security(raw, profile),
+        vet_paths=vet_paths,
+        vet_allow=vet_allow,
     )
 
 

@@ -8,6 +8,7 @@ from gatejigi import __version__
 from gatejigi.checks.conflicts import find_conflict_markers
 from gatejigi.checks.regression import run_regression
 from gatejigi.checks.runner import run_command
+from gatejigi.checks.skills import SKILLS, run_skills
 from gatejigi.core.config import BUILTIN_CHECKS, REGRESSION, CheckDef, Criteria
 from gatejigi.core.evidence import CheckResult, Evidence, read_evidence, write_evidence
 from gatejigi.core.git import STATE_DIR, changed_paths, export_tree, merge_base, tree_hash
@@ -82,6 +83,9 @@ def run_verify(
     for name in selected:
         if name == CONFLICTS:
             results[name] = _run_conflicts(root, criteria, tree)
+        elif name == SKILLS:
+            log_path = safe_dest(root, f"{STATE_DIR}/logs/{tree[:12]}/{name}.log")
+            results[name] = run_skills(root, criteria, _since(root, criteria), tree, log_path)
         elif name == REGRESSION:
             log_dir = safe_dest(root, f"{STATE_DIR}/logs/{tree[:12]}")
             check = criteria.config.checks[name]

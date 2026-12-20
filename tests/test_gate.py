@@ -67,7 +67,8 @@ def test_match_path(pattern, path, expected):
 def test_passes_when_all_required_checks_passed(repo):
     (repo / "src/app.py").write_text("x = 2\n")
     result = judge(repo)
-    assert result.passed and result.acks == () and result.warnings == ()
+    assert result.passed and result.warnings == ()
+    assert result.acks == ("테스트 변경 없는 로직 변경: 2줄",)
 
 
 def test_no_evidence_for_current_tree_fails(repo):
@@ -112,13 +113,22 @@ def test_removing_risk_path_in_same_change_still_fails(repo):
     assert any("위험 경로 변경" in f and "src/auth/x.py" in f for f in result.failures)
 
 
-def test_blocked_security_check_warns_locally_and_fails_in_ci(repo):
+def test_blocked_security_check_is_incomplete_locally_and_fails_in_ci(repo):
     (repo / "gatejigi.toml").write_text(config(secrets='["no-such-scanner", "{tree}"]'))
     publish(repo)
     local = judge(repo)
-    assert local.passed and any(w.startswith("secrets: 실행하지 못함") for w in local.warnings)
+    assert local.verdict == "incomplete" and local.passed and not local.failures
+    assert any(i.startswith("secrets: 실행하지 못함") for i in local.incomplete)
     ci = judge(repo, ci=True)
+    assert ci.verdict == "failed" and not ci.incomplete
     assert any(f.startswith("secrets: 실행하지 못함") for f in ci.failures)
+
+
+def test_a_failure_outranks_a_check_that_could_not_run(repo):
+    (repo / "gatejigi.toml").write_text(config(unit=FAIL, secrets='["no-such-scanner", "{tree}"]'))
+    publish(repo)
+    result = judge(repo)
+    assert result.verdict == "failed" and result.incomplete
 
 
 def test_blocked_nonsecurity_check_fails(repo):
@@ -191,7 +201,9 @@ def test_risk_path_needs_high_risk_and_then_asks_for_ack(repo):
         doc.read_text()
         .replace("risk: low", "risk: high")
         .replace("risk_reason: ", "risk_reason: 인증 경로")
+        + "## 위협 모델\n- 사례 1 → 테스트 a\n- 사례 2 → 테스트 b\n- 사례 3 → 검사 c\n"
     )
+    (repo / "THREAT-MODEL.md").write_text("# 위협 모델\n## 자산\n- 세션 토큰\n")
     high = judge(repo, branch="feat/login")
     assert high.passed and "risk: high: 지정 검토자 확인 필요" in high.acks
 

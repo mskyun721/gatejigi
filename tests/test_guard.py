@@ -313,3 +313,10 @@ def test_unterminated_here_documents_are_handled_in_linear_time(project):
     started = time.monotonic()
     check_command(rules, project, project, command)
     assert time.monotonic() - started < 2
+
+
+def test_model_api_credential_folder_is_secret(project):
+    rules = load_rules(project)
+    findings = check_command(rules, project, project, "cat ~/.config/anthropic/credentials/x.json")
+    assert [f.action for f in findings] == ["deny"]
+    assert check_path(rules, project, project, "~/.config/anthropic/config.toml", write=False)

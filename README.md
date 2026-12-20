@@ -1,7 +1,7 @@
 # gatejigi
 
 코딩 에이전트의 개발 작업에 기획·검증·보안 gate 를 붙이는 스킬 묶음과 작은 CLI.
-강제는 CLI, git hook, CI 에 있어 어느 호스트로 작업해도 같은 검사를 거친다.
+강제는 CLI, git hook, CI 에 있어 어느 호스트로 작업해도, 호스트 없이 모델 API 로 실행해도 같은 검사를 거친다.
 
 ## 설치
 
@@ -27,6 +27,7 @@ gatejigi setup
 | git hook | `.git/hooks/pre-commit`, `.git/hooks/pre-push` |
 | guard hook | `.claude/settings.json` (이미 있으면 건드리지 않음). claude 와 copilot 이 함께 읽음 |
 | CI workflow | `.github/workflows/gatejigi.yml` |
+| 위협 모델 틀 | `THREAT-MODEL.md` (이미 있으면 건드리지 않음) |
 | 무시 목록 | `.gitignore` 에 `.gatejigi/` 한 줄 |
 
 - 내용이 다른 파일이 이미 있으면 덮어쓰지 않고 알려 준다.
@@ -44,12 +45,22 @@ gatejigi gate     # 증거로 통과 여부를 판정
 ```
 
 - 검사 명령은 `gatejigi.toml` 의 `[checks.<이름>]` 에 `argv` 배열로 정의한다. `static` 과 `unit` 은 필수 자리이며 비어 있으면 실패한다. 구조 테스트(`structure`), 통합 테스트(`integration`), API 검증(`api`)처럼 자리를 더 정의하면 그 검사도 필수가 된다.
-- 정의한 검사 외에 비밀 스캔(`secrets`)과 충돌 표시 검사(`conflicts`)가 항상 실행된다. 비밀 스캔은 끌 수 없다.
+- 정의한 검사 외에 비밀 스캔(`secrets`), 충돌 표시 검사(`conflicts`), 스킬 점검(`skills`)이 항상 실행된다. 비밀 스캔은 끌 수 없다.
 - 증거는 `.gatejigi/evidence/<작업 트리 해시>.json` 에 남는다. 커밋하지 않은 상태에서도 동작하고, 파일을 고치면 증거가 무효가 되어 다시 `verify` 해야 한다.
 - 판정 기준(`gatejigi.toml`)은 `project.base` revision 에서 읽는다. 같은 변경에서 기준을 고쳐도 이전 기준으로 판정된다. `project.base` 는 `origin/main` 같은 원격 브랜치로 둔다.
 - 저장소 최상위에서 실행한다. 중첩된 git 저장소는 submodule 로 등록하거나 `.gitignore` 에 넣는다.
 - `gate` 는 실패 항목과 다시 실행할 명령을 출력한다. "사람 확인 필요" 항목은 실패가 아니며, PR 검토자가 확인할 목록이다.
-- 실행하지 못한 검사는 통과가 아니다. 비밀 스캐너가 없으면 로컬에서는 경고, CI 에서는 실패한다.
+- 실행하지 못한 검사는 통과가 아니다. 비밀 스캐너가 없으면 로컬에서는 판정이 "미완"이고, CI 에서는 실패한다.
+
+| 판정 | 뜻 | `gatejigi gate` 종료 코드 |
+|---|---|---|
+| 통과 | 실패 항목이 없고 필수 검사를 모두 실행함 | 0 |
+| 실패 | 실패 항목이 있음 | 1 |
+| 미완 | 실패 항목은 없지만 실행하지 못한 필수 검사가 있어 판정할 수 없음 | 2 |
+
+- push 전 hook 은 실패일 때만 막는다. 미완은 사유를 출력하고 통과시킨다.
+- `gatejigi gate --format json` 은 판정, 종료 코드, 실패·판정하지 못함·사람 확인·경고 항목을 JSON 으로 출력한다. `items` 는 같은 항목을 종류(`failure`, `incomplete`, `ack`, `warning`), 문장, 파일, 줄로 담는다. 위치가 없는 항목의 파일과 줄은 `null` 이다.
+- CI 단계(`gatejigi hook ci`)는 판정과 검사별 상태 표를 작업 요약에 남긴다. 실패와 판정하지 못한 항목은 오류 주석으로, 파일이 있는 사람 확인 항목은 그 줄의 경고 주석으로 출력한다.
 
 ### 회귀 증명
 
@@ -83,13 +94,28 @@ build_argv = ["<빌드만 하는 명령>"]      # 선택
 | 건너뛰기 표시 추가 | 테스트 파일 |
 | 단언 수 감소 | 테스트 파일 단위 |
 | 억제 주석 추가 | 모든 변경 파일 |
+| 조용한 실패 표현 추가 (빈 `catch`, `except: pass`, 오류를 기본값으로 대체) | 테스트·문서가 아닌 변경 파일 |
+| 테스트 변경 없는 로직 변경 | 변경 전체. `chore` 작업은 제외 |
 | 검사 삭제, timeout 축소, 재시도 증가, 격리 목록 추가, `[tests]` 변경 | `gatejigi.toml` |
 | lint·구조 규칙·테스트 실행 설정 파일 변경 | 프로필의 `[criteria]` 목록 |
 
-- 테스트 파일 경로와 함수·단언·건너뛰기·억제 표현은 프로필(`templates/profiles/<이름>/profile.toml` 의 `[tests]`)이 정규식으로 정한다. `gatejigi.toml` 의 `[tests]` 에 같은 키(`paths`, `function`, `assertion`, `skip`, `suppress`)를 적으면 그 값이 쓰인다.
+- 테스트 파일 경로와 함수·단언·건너뛰기·억제 표현은 프로필(`templates/profiles/<이름>/profile.toml` 의 `[tests]`)이 정규식으로 정한다. `gatejigi.toml` 의 `[tests]` 에 같은 키(`paths`, `function`, `assertion`, `skip`, `suppress`, `swallow`)를 적으면 그 값이 쓰인다.
 - 정규식으로 세므로 주석이나 문자열 안의 표현도 함께 센다.
 - 빌드 파일(`pyproject.toml`, `build.gradle.kts` 등)에 적은 테스트 제외 설정은 감지하지 않는다.
 - base 와 공통 조상이 없으면 비교할 수 없으므로 로컬에서는 "사람 확인 필요", CI 에서는 실패다.
+
+### 보안 통제 제거 감지
+
+`gate` 는 테스트와 문서(`.md`, `docs/`)가 아닌 변경 파일에서 다음을 찾으면 "사람 확인 필요" 로 출력한다. 스킬 경로의 문서는 대상에 포함한다.
+
+| 신호 | 예 |
+|---|---|
+| 보안 통제 표현 감소 | 인증·인가 표시(`@PreAuthorize`, `.authenticated()`), 입력 검증 표시(`@Valid`)가 줄거나 그 파일이 삭제됨 |
+| 보안 해제 표현 추가 | 전체 허용(`.permitAll()`), CSRF 끄기, 인증서 검증 끄기(`verify=False`), 모든 출처 허용 |
+| `[security]` 변경 | `gatejigi.toml` |
+
+- 표현은 프로필의 `[security]` 가 정규식 두 개(`controls`, `disables`)로 정한다. `gatejigi.toml` 의 `[security]` 에 같은 키를 적으면 그 값이 쓰이되, 판정은 base 의 값으로 한다.
+- 정규식으로 세므로 표현을 바꿔 쓴 변경은 놓친다. 인증·인가 테스트를 대신하지 않는다.
 
 ### flaky 와 격리
 
@@ -130,9 +156,73 @@ base: origin/main
 ## 목표
 ## 범위 / 비범위
 ## 완료 조건
+## 위협 모델      <!-- risk: high 일 때 필수 -->
 ## 결정
 ## 결과
 ```
+
+### 스킬 점검
+
+```bash
+gatejigi skill vet <경로>     # 스킬 파일 또는 폴더를 정적으로 점검
+```
+
+- 스킬·hook·subagent 파일의 글자를 살핀다. 실행했을 때의 동작은 판단하지 못한다.
+- `high`: 내려받은 내용을 바로 실행, 인코딩된 내용을 풀어 실행, 비밀 값·파일을 외부로 전송, 앞선 지시를 무시하라는 문장, 사용자에게 숨기라는 문장, 보이지 않는 문자. 하나라도 있으면 종료 코드 1.
+- `review`: 네트워크 호출, 패키지 설치, 셸 실행, 비밀 파일·환경 변수 접근, 인코딩된 긴 문자열, 승인·검사를 건너뛰는 옵션, 범위 없이 허용한 도구, 심볼릭 링크, 바이너리·큰 파일.
+- 스크립트·실행 파일 목록과 파일별 도구 허용 범위(`allowed-tools`, `tools`)를 함께 출력한다.
+- `gatejigi verify` 의 `skills` 검사는 변경된 파일 중 스킬 경로에 있는 것만 점검한다. `high` 는 gate 실패, `review` 는 "사람 확인 필요" 항목이다.
+- 스킬 경로는 호스트별 스킬·agent·command·hook 폴더와 `vendor/skills/` 다. 프로젝트는 `[vet] paths` 로 더할 수만 있다.
+- 규칙(`templates/defaults/vet.toml`)은 프로젝트에서 끄거나 바꿀 수 없다. 받아들인 지적은 사유와 만료일을 적어 둔다. base 에 병합된 뒤부터 적용되고 만료일이 지나면 다시 잡힌다.
+
+```toml
+[vet]
+paths = ["tools/prompts/**"]
+
+[[vet.allow]]
+path = ".claude/skills/deploy/**"
+rule = "network"
+reason = "<사유>"
+expires = "2027-01-01"
+```
+
+### 외부 스킬 기록
+
+원문 그대로 들인 외부 스킬은 `vendor/skills/<이름>/` 에 두고 `vendor/skills.lock` 에 기록한다.
+
+```toml
+[[skill]]
+name = "<이름>"
+path = "vendor/skills/<이름>"
+source = "https://github.com/<owner>/<repo>"
+commit = "<40자리 커밋 SHA>"
+hash = "sha256:<gatejigi skill hash 출력>"
+reviewer = "<검토자>"
+reviewed = "2026-01-01"
+allowed_tools = []
+```
+
+```bash
+gatejigi skill hash vendor/skills/<이름>   # 기록할 내용 해시 출력
+gatejigi skill check                        # 기록과 실제 파일 대조
+```
+
+- 기록이 없는 `vendor/skills/` 항목, 빠진 필드, 기록과 다른 내용은 `skills` 검사 실패다.
+- 내용을 갱신하면 이전 커밋과의 차이를 다시 검토한 뒤 해시와 검토 날짜를 고친다.
+- `vendor/skills.lock` 변경은 판정 기준 변경으로 "사람 확인 필요" 에 나온다.
+
+### 의존성 변경
+
+- 의존성 선언 파일(`pyproject.toml`, `package.json`, `build.gradle.kts` 등)에 추가한 줄에 범위 지정 버전(`latest`, `*`, `1.+` 등)이 있으면 gate 실패다. 이미 있던 줄은 판정하지 않는다.
+- 의존성 선언 파일을 바꾸는데 저장소에 잠금 파일(`uv.lock`, `package-lock.json`, `gradle.lockfile` 등)이 하나도 없으면 gate 실패다.
+- 의존성 선언 파일 변경은 "사람 확인 필요" 항목이다. 추가·변경한 의존성의 이름·출처·이유를 PR 본문에 적는다.
+- 파일 패턴과 범위 지정 버전 정규식은 프로필의 `[dependencies]` 에 있고 `gatejigi.toml` 의 `[dependencies]` (`manifests`, `locks`, `floating`)로 바꾼다. base 의 값으로 판정하며 변경 자체가 "사람 확인 필요" 에 나온다.
+
+### 위협 모델
+
+- `gatejigi setup` 이 프로젝트 루트에 `THREAT-MODEL.md` 빈 틀(자산, 진입점, 신뢰 경계, 범위 밖)을 놓는다. 프로젝트 소유자가 250줄 이하로 채운다.
+- `risk: high` 작업은 `THREAT-MODEL.md` 가 없거나 빈 틀 그대로이면 gate 실패다. base 의 파일로 판정하고, base 에 없거나 빈 틀이면 현재 파일로 판정한 뒤 "첫 도입" 으로 알린다.
+- `risk: high` 작업의 `WORK.md` 에는 `## 위협 모델` 절에 오용 사례를 목록 항목으로 3개 이상 적는다. 사례마다 막는 검사 또는 테스트를 적는다.
 
 ### 비밀 스캐너
 
@@ -191,13 +281,44 @@ guard hook 은 우회할 수 있으므로 호스트의 권한 설정을 함께 �
 | gemini | 없음 | 미지원 |
 | copilot | 없음 | 미지원 |
 
+## API 로 실행
+
+CLI 호스트 없이 모델 API 로 작업을 실행한다. 같은 guard 규칙과 gate 를 거친다.
+
+```bash
+uv tool install "gatejigi[api] @ git+https://github.com/mskyun721/gatejigi"
+ant auth login            # 또는 ANTHROPIC_API_KEY 설정 (.env.example 참고)
+cd <대상 프로젝트>
+gatejigi run "주문 조회 API 에 기간 필터를 추가"
+```
+
+- 인증은 Claude API 의 방식을 그대로 쓴다. `ant auth login` 은 Claude Console 계정이 필요하며 사용량은 Console 조직에 청구된다. CI 처럼 브라우저가 없는 곳은 `ANTHROPIC_API_KEY` 를 그 환경의 비밀 저장소에 둔다.
+- 모델이 쓰는 도구는 파일 읽기·목록·검색, 파일 쓰기·수정, 명령 실행 여섯 가지다. 파일 도구는 프로젝트 안의 경로만 다룬다.
+- 모든 도구 호출은 guard hook 과 같은 규칙으로 판별한다. 거부 대상은 실행하지 않고, 사용자 확인 대상은 터미널에서 묻는다. 대화형 터미널이 아니면 확인 대상은 실행하지 않는다.
+- `git push`, PR 생성, 배포 명령은 gate 가 통과해야 확인 단계로 넘어간다.
+- 모델이 실행하는 명령에는 API 인증 환경 변수를 넘기지 않는다.
+- 프로젝트의 `AGENTS.md` 와 설치된 스킬 목록을 지침으로 준다.
+- 실행마다 모델, 턴 수, 토큰 사용량, 도구 호출 수를 `.gatejigi/runs/` 에 기록한다. 작업 내용, 소스, 도구 출력은 기록하지 않는다.
+
+| 옵션 | 뜻 | 기본값 |
+|---|---|---|
+| `--task-file <파일>` | 작업 내용을 파일에서 읽음 (`-` 는 표준 입력) | |
+| `--model <ID>` | 모델. 환경 변수 `GATEJIGI_MODEL` 로도 지정 | `claude-opus-5-5` |
+| `--effort <단계>` | `low`, `medium`, `high`, `xhigh`, `max` | `high` |
+| `--max-turns <수>` | 모델 요청 횟수 상한 | 60 |
+| `--provider <이름>` | 모델 제공자. 현재 `anthropic` | `anthropic` |
+
+- 종료 코드는 모델이 작업을 끝냈으면 0, 턴 상한·거절·출력 잘림·API 오류면 1 이다. 판정은 `gatejigi gate` 로 따로 확인한다.
+- 안전 분류기가 요청을 거절하면 API 가 같은 요청을 다른 모델로 이어서 처리한다(지원 모델만). 답한 모델은 기록의 `answered_by` 에 남는다.
+- 명령 실행은 격리되지 않는다. guard 규칙은 실수를 일찍 막는 장치이므로, 신뢰하지 않는 저장소는 컨테이너 같은 격리 환경에서 실행한다.
+
 ## 되돌리기
 
 ```bash
 gatejigi uninstall
 ```
 
-`gatejigi.lock` 에 기록된 파일과 gatejigi 이 설치한 git hook, guard hook 설정을 지운다. 설치 후 직접 고친 파일과 `gatejigi.toml` 은 남긴다.
+`gatejigi.lock` 에 기록된 파일과 gatejigi 이 설치한 git hook, guard hook 설정을 지운다. 설치 후 직접 고친 파일과 `gatejigi.toml` 은 남긴다. `THREAT-MODEL.md` 는 빈 틀 그대로일 때만 지운다.
 
 ## 명령
 
@@ -210,7 +331,8 @@ gatejigi uninstall
 | `gatejigi update` | 관리 파일을 새 버전으로 갱신 | 준비 중 |
 | `gatejigi verify` | 검사를 실행하고 증거를 기록 | 사용 가능 |
 | `gatejigi gate` | 증거로 통과 여부를 판정 | 사용 가능 |
-| `gatejigi skill` | 스킬 점검 (skill vet) | 준비 중 |
+| `gatejigi run` | CLI 호스트 없이 모델 API 로 작업을 실행 | 사용 가능 |
+| `gatejigi skill` | 스킬 점검과 외부 스킬 기록 확인 | 사용 가능 |
 | `gatejigi eval` | 스킬 변경 실험과 호스트 스모크 | 준비 중 |
 | `gatejigi usage` | 토큰·비용 사용량 조회 | 준비 중 |
 | `gatejigi report` | 주간 지표 보고 | 준비 중 |
@@ -236,7 +358,7 @@ gatejigi uninstall
 ## 개발
 
 ```bash
-uv sync
+uv sync --all-extras
 uv run pytest
 sh scripts/smoke_install.sh
 ```

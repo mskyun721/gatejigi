@@ -1,5 +1,34 @@
 # Changelog
 
+## 0.7.0
+
+- 조용한 실패 감지: 테스트가 아닌 변경 파일에서 예외를 받아 버리는 표현(빈 `catch`, `except: pass`, `.getOrNull()` 등)이 늘면 "사람 확인 필요". 표현은 프로필 `[tests]` 의 `swallow`
+- 테스트 변경 없는 로직 변경: 로직 변경이 있고 테스트 경로 변경이 없으면 "사람 확인 필요" (`chore` 제외)
+- `kotlin-gradle` 프로필: 이름만 쓰는 테스트(`"이름" { }`)를 테스트 함수로, 속성 검사 호출(`checkAll`, `forAll`, `forNone`)을 단언으로 셈
+- gate 항목 구조화: `gatejigi gate --format json` 의 `items` 에 종류·문장·파일·줄. CI 는 파일이 있는 "사람 확인 필요" 항목을 해당 줄의 workflow 경고 주석으로 출력
+- 보안 통제 제거 감지 대상에서 문서(`.md`, `docs/`) 제외. 스킬 경로의 문서는 유지
+- `.env.example` 추가, `.env` 를 git 무시 목록에 추가
+
+## 0.6.0
+
+- `gatejigi run`: CLI 호스트 없이 모델 API 로 작업 실행. 제공자는 Claude API (`anthropic`), 선택 설치 `gatejigi[api]`
+- 도구 호출마다 guard 규칙 적용: 비밀 파일·프로젝트 밖 경로 거부, 기준 파일 수정은 터미널에서 확인, push·PR·배포는 gate 통과 후 확인
+- 실행 기록 `.gatejigi/runs/`: 모델, 턴 수, 토큰 사용량, 도구 호출 수
+- guard 의 비밀 파일 목록에 `.config/anthropic/` 추가
+
+## 0.5.0
+
+- 스킬 점검 `gatejigi skill vet <경로>`: 스킬·hook·subagent 파일에서 내려받아 실행, 인코딩을 풀어 실행, 비밀 값 외부 전송, 앞선 지시 무시·사용자에게 숨기라는 문장(한국어 포함), 보이지 않는 문자를 `high` 로, 네트워크 호출·설치·셸 실행·비밀 접근·범위 없는 도구 허용 등을 `review` 로 보고. `high` 가 있으면 종료 코드 1
+- 내장 검사 `skills`: 변경된 스킬 경로 파일을 점검. `high` 는 gate 실패, `review` 는 "사람 확인 필요". 받아들인 지적은 `[[vet.allow]]` 에 사유·만료일과 함께 기록하며 base 에 병합된 뒤 적용
+- 외부 스킬 기록 `vendor/skills.lock`: `vendor/skills/` 아래 스킬마다 출처·커밋 SHA·내용 해시·검토자·검토 날짜·허용 도구를 기록. `gatejigi skill hash <경로>` 로 해시 출력, `gatejigi skill check` 로 대조. 기록이 없거나 내용이 다르면 `skills` 검사 실패
+- 의존성 변경 규칙: 의존성 선언 파일에 추가된 줄의 범위 지정 버전과 잠금 파일 없는 의존성 변경은 gate 실패. 의존성 파일 변경은 "사람 확인 필요". 파일 패턴은 프로필의 `[dependencies]`, 프로젝트는 `gatejigi.toml` 로 변경 가능
+- 위협 모델: `gatejigi setup` 이 `THREAT-MODEL.md` 빈 틀을 놓음. `risk: high` 작업은 채워진 `THREAT-MODEL.md` 와 `WORK.md` 의 `## 위협 모델` 절 오용 사례 3개 이상이 없으면 gate 실패
+- `gatejigi doctor` 에 `threat-model`, `skills-lock` 점검 추가
+- 판정 상태 "미완": 실패 항목은 없지만 필수 검사를 실행하지 못한 경우. `gatejigi gate` 종료 코드 2. push 전 hook 은 미완을 막지 않고 사유를 출력. 로컬에서 실행하지 못한 보안 검사가 경고에서 미완으로 바뀜
+- `gatejigi gate --format json`: 판정과 항목을 JSON 으로 출력
+- CI 단계: 작업 요약에 판정과 검사별 상태 표, 실패 항목을 workflow 주석으로 출력
+- 보안 통제 제거 감지: 테스트가 아닌 변경 파일에서 보안 통제 표현이 줄거나 보안 해제 표현이 늘면 "사람 확인 필요". 패턴은 프로필의 `[security]`
+
 ## 0.4.0
 
 - 테스트 약화 감지: 테스트 파일·함수 삭제, 건너뛰기 표시 추가, 단언 감소, 억제 주석 추가, 검사 삭제·timeout 축소·격리 목록 추가를 gate 가 "사람 확인 필요" 로 출력

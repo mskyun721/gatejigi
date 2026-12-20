@@ -7,7 +7,9 @@ from typing import Literal
 
 from gatejigi import __version__
 from gatejigi.core.config import parse_config
+from gatejigi.core.gate import THREAT_MODEL, threat_model_filled
 from gatejigi.hosts import HOSTS, detect_hosts
+from gatejigi.security.skills_lock import LOCK_PATH, check_lock
 from gatejigi.setup.apply import check
 from gatejigi.setup.detect import custom_hooks_path, load_profiles
 from gatejigi.setup.lock import LOCK_NAME, read_lock
@@ -161,6 +163,29 @@ def _architecture(root: Path, config: dict) -> Finding:
     return Finding("warn", "architecture", f"{name} 없음: 구조 파악 스킬로 초안을 만들 것")
 
 
+def _threat_model(root: Path) -> Finding:
+    path = root / THREAT_MODEL
+    hint = "risk: high 작업의 gate 가 실패함"
+    if not path.is_file():
+        return Finding("warn", "threat-model", f"{THREAT_MODEL} 없음: {hint}")
+    try:
+        filled = threat_model_filled(path.read_text(encoding="utf-8"))
+    except (OSError, UnicodeDecodeError):
+        filled = False
+    if not filled:
+        return Finding("warn", "threat-model", f"{THREAT_MODEL} 가 빈 틀 그대로임: {hint}")
+    return Finding("ok", "threat-model", THREAT_MODEL)
+
+
+def _vendored_skills(root: Path) -> list[Finding]:
+    problems = check_lock(root)
+    if problems:
+        return [Finding("warn", "skills-lock", "; ".join(problems[:3]))]
+    if (root / LOCK_PATH).is_file():
+        return [Finding("ok", "skills-lock", LOCK_PATH)]
+    return []
+
+
 def run_doctor(
     root: Path,
     *,
@@ -176,6 +201,8 @@ def run_doctor(
     findings.append(_tools(config, which))
     findings.append(_scanner(which))
     findings.append(_architecture(root, config))
+    findings.append(_threat_model(root))
+    findings.extend(_vendored_skills(root))
     return findings
 
 

@@ -48,10 +48,10 @@ date: 2026-12-13
 | P0 뼈대 | 저장소 구조, 패키징, 모든 명령의 진입점, `gatejigi setup`/`doctor`, 네 호스트 탐지·설치 경로와 지원표 확정, 저장소 CI(workflow 보안 규칙 포함, `05` 8절), README (`11` 9절) | `11` 9절: 깨끗한 환경에서 설치 → `gatejigi setup` → `gatejigi doctor` 성공, 재실행 시 변경 없음, `uninstall` 로 원복 |
 | P0.5 gate | `gatejigi verify`/`gate`, 증거 형식, git hook, guard hook, 비밀 스캔, base 기준 판정(`05` 3절) | 플랫폼 저장소 자신이 그 시점에 정의된 검사(lint, 단위 테스트)로 `gatejigi gate` 를 통과해야 push 가능 |
 | P1 테스트 | 프로필 구조와 `generic`·`kotlin-gradle` 프로필(`12` 4절), `checks/` 템플릿, 기본 대상 프로젝트에 T0~T3 적용, 회귀 증명, 약화 감지, 사람 확인 라벨, 인증·인가 테스트, 정본 점검과 차단 규칙 추가 절차 (`03` 4절) | `03` 11절 |
-| P2 보안 | 스캔 도구 연결, 의존성 점검, `skill vet` 과 점검기 선택, `skills.lock`, `THREAT-MODEL.md`, 증거 등급 | `05` 12절 중 스캔·의존성·`skills.lock`·위협 모델 항목 |
+| P2 보안 | 스캔 도구 연결(지적 지문과 기준선 포함), 의존성 점검(패키지 실존 확인 포함), `skill vet` 과 점검기 선택, `skills.lock`, `THREAT-MODEL.md`, 증거 등급, 판정 상태 미완, 보안 통제 제거 감지, guard 규칙 묶음과 프로젝트 규칙 형식, git hook 관리 도구 연동, CI 결과 출력(항목의 파일·줄 구조화 포함), 스캐너 결과 SARIF 수용, 약화 감지 신호 추가(조용한 실패, 테스트 변경 없는 로직 변경, Kotlin 테스트 패턴 보강), 스킬 점검기 비교 시험 | `05` 12절 중 스캔·의존성·`skills.lock`·위협 모델 항목 |
 | P3 평가 | 기존 과제 이식, 보안 행동 케이스, L2 gate, 기준선 | 이식한 과제와 보안 행동 케이스가 실행되고 L2 가 PR 에서 동작 |
 | P4 DB 검토 | DB 검사 4종, `db-review` 스킬, gate 연결 | `09` 7절 |
-| P5 스킬 | `learn-project`·`architect` 스킬(`12`), 라우터, playbook 10개(유형 4, 공통 6), `plan` 스킬과 요구사항-테스트 대응 검사, 일반 스킬 작성(외부 스킬 참고, `02` 5절), subagent 2개, 네 호스트 설치 확인 | 각 playbook 에 평가 케이스와 ablation 결과, `04` 5절 케이스 통과, `08` 8절 |
+| P5 스킬 | `learn-project`·`architect` 스킬(`12`), 라우터, playbook 10개(유형 4, 공통 6), `plan` 스킬과 요구사항-테스트 대응 검사(완료 조건이 가리키는 테스트 실존 확인, 시나리오·미답 표기·선행 표기와 번호 대조 포함), 거르기 단계의 기각 부류, 생성 테스트 유지 기준, 작업 종료 단계 hook, `attacker` 결과 형식, 일반 스킬 작성(외부 스킬 참고, `02` 5절), subagent 2개, 네 호스트 설치 확인 | 각 playbook 에 평가 케이스와 ablation 결과, `04` 5절 케이스 통과, `08` 8절 |
 | P6 관측 | 사용량 hook, `gatejigi usage`, `gatejigi report` | `06` 6절, `04` 의 주간 지표 출력 |
 
 - 단계 완료 기준은 그 단계까지 만든 산출물로만 판정. 기능별 문서의 성공 기준 중 뒤 단계 산출물이 필요한 항목은 위 표의 해당 단계에서 충족
@@ -60,6 +60,7 @@ date: 2026-12-13
   - P5 는 P3 의 평가가 있어야 채택·삭제를 근거로 결정 가능
   - 보안(P2)을 평가(P3)보다 앞에 둠. 스킬을 작성하는 P5 전에 `skill vet` 이 있어야 하고, 평가를 CI 에서 돌리기 전에 CI 보안 규칙이 있어야 함
   - 보안 항목은 P2 에 몰지 않고 P0 부터 나눠 넣음 (`05` 11절)
+  - 비슷한 프로젝트 검토에서 채택한 항목은 `docs/research/similar-projects-review.md` 3절 표의 단계에 배치. 영역별 도구 검토의 채택 항목은 `docs/research/similar-tools-by-area-review.md` 3절 표
 - 각 단계는 독립 PR 묶음. 단계마다 별도 계획 수립
 
 ## 4. 병행 운영

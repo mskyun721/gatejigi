@@ -1,4 +1,5 @@
 import argparse
+import json
 import os
 import sys
 from datetime import UTC, datetime
@@ -17,6 +18,7 @@ from gatejigi.core.config import (
 from gatejigi.core.evidence import Evidence, append_run
 from gatejigi.core.gate import GateResult, evaluate
 from gatejigi.core.git import STATE_DIR, current_branch, require_top_level
+from gatejigi.core.notes import location
 from gatejigi.core.paths import safe_dest
 from gatejigi.core.workdoc import work_key
 
@@ -38,10 +40,15 @@ def _render_evidence(evidence: Evidence) -> str:
     return "\n".join(lines)
 
 
+VERDICTS = {"passed": "통과", "failed": "실패", "incomplete": "미완"}
+EXIT_CODES = {"passed": 0, "failed": 1, "incomplete": 2}
+
+
 def render_gate(result: GateResult) -> str:
-    lines = ["gate: 통과" if result.passed else "gate: 실패"]
+    lines = [f"gate: {VERDICTS[result.verdict]}"]
     for title, items in (
         ("실패", result.failures),
+        ("판정하지 못함", result.incomplete),
         ("사람 확인 필요", result.acks),
         ("경고", result.warnings),
     ):
@@ -51,9 +58,86 @@ def render_gate(result: GateResult) -> str:
     return "\n".join(lines)
 
 
+KINDS = ("failure", "incomplete", "ack", "warning")
+
+
+def gate_items(result: GateResult) -> list[dict]:
+    """Every gate item with its kind and, when it points at one, its file and line."""
+    items = []
+    groups = (result.failures, result.incomplete, result.acks, result.warnings)
+    for kind, group in zip(KINDS, groups, strict=True):
+        for message in group:
+            file, line = location(message)
+            items.append({"kind": kind, "message": str(message), "file": file, "line": line})
+    return items
+
+
+def gate_json(result: GateResult) -> str:
+    data = {
+        "verdict": result.verdict,
+        "exit_code": EXIT_CODES[result.verdict],
+        "failures": result.failures,
+        "incomplete": result.incomplete,
+        "acks": result.acks,
+        "warnings": result.warnings,
+        "items": gate_items(result),
+    }
+    return json.dumps(data, ensure_ascii=False, indent=2)
+
+
+def _cell(text: str) -> str:
+    return " ".join(text.split()).replace("|", "\\|")
+
+
+def render_summary(result: GateResult, evidence: Evidence) -> str:
+    """The gate result as markdown for the CI job summary."""
+    lines = [
+        f"### gatejigi gate: {VERDICTS[result.verdict]}",
+        "",
+        "| 검사 | 상태 | 비고 |",
+        "|---|---|---|",
+    ]
+    for name, check in evidence.results.items():
+        lines.append(f"| {_cell(name)} | {check.status} | {_cell(check.note)} |")
+    for title, items in (
+        ("실패", result.failures),
+        ("판정하지 못함", result.incomplete),
+        ("사람 확인 필요", result.acks),
+        ("경고", result.warnings),
+    ):
+        if items:
+            lines += ["", f"**{title}**", ""]
+            lines += [f"- {' '.join(item.split())}" for item in items]
+    return "\n".join(lines) + "\n"
+
+
+ANNOTATION_LEVELS = {"failure": "error", "incomplete": "error", "ack": "warning"}
+
+
+def _annotation(item: dict) -> str | None:
+    """A workflow command that shows one item on the pull request, at its line when it has one."""
+    level = ANNOTATION_LEVELS.get(item["kind"])
+    if level is None or (level == "warning" and not item["file"]):
+        return None  # a warning with no place to show adds nothing to the summary table
+
+    def data(text: str) -> str:
+        return text.replace("%", "%25").replace("\r", "%0D").replace("\n", "%0A")
+
+    def prop(text: str) -> str:
+        return data(text).replace(":", "%3A").replace(",", "%2C")
+
+    props = []
+    if item["file"]:
+        props.append(f"file={prop(item['file'])}")
+        if item["line"]:
+            props.append(f"line={item['line']}")
+    props.append("title=gatejigi gate")
+    return f"::{level} {','.join(props)}::{data(item['message'])}"
+
+
 def _verify(
     root: Path, criteria: Criteria, only: list[str], branch: str | None, prove: bool = False
-) -> int:
+) -> tuple[int, Evidence]:
     evidence = run_verify(root, criteria, only=only, prove=prove)
     append_run(root, evidence, _work_label(branch), datetime.now(UTC).isoformat(timespec="seconds"))
     print(_render_evidence(evidence))
@@ -63,30 +147,24 @@ def _verify(
         for name, r in evidence.results.items()
         if r.status == "failed" or (r.status == "flaky" and name not in quarantined)
     ]
-    return 1 if failing else 0
+    return (1 if failing else 0), evidence
 
 
 def cmd_verify(args: argparse.Namespace) -> int:
     root = Path(args.root)
     require_top_level(root)
     criteria = load_criteria(root, args.base)
-    return _verify(root, criteria, args.only, current_branch(root), args.prove_regression)
-
-
-def _gate(
-    root: Path, criteria: Criteria, branch: str | None, ci: bool, pushing: bool = False
-) -> tuple[int, str]:
-    result = evaluate(root, criteria, branch=branch, ci=ci, pushing=pushing)
-    return (0 if result.passed else 1), render_gate(result)
+    return _verify(root, criteria, args.only, current_branch(root), args.prove_regression)[0]
 
 
 def cmd_gate(args: argparse.Namespace) -> int:
     root = Path(args.root)
     require_top_level(root)
     criteria = load_criteria(root, args.base)
-    code, text = _gate(root, criteria, args.branch or current_branch(root), args.ci)
-    print(text)
-    return code
+    branch = args.branch or current_branch(root)
+    result = evaluate(root, criteria, branch=branch, ci=args.ci)
+    print(gate_json(result) if args.format == "json" else render_gate(result))
+    return EXIT_CODES[result.verdict]
 
 
 def _pre_commit(root: Path) -> int:
@@ -114,14 +192,19 @@ def _ci(root: Path) -> int:
     # CI reruns the proof itself for fix work; a local result is not carried over.
     key = work_key(branch)
     prove = bool(key and key[0] == "fix" and REGRESSION in criteria.config.checks)
-    verify_code = _verify(root, criteria, [], branch, prove)
-    gate_code, text = _gate(root, criteria, branch, True)
-    print(text)
+    verify_code, evidence = _verify(root, criteria, [], branch, prove)
+    result = evaluate(root, criteria, branch=branch, ci=True)
+    print(render_gate(result))
+    if os.environ.get("GITHUB_ACTIONS") == "true":
+        for item in gate_items(result):
+            command = _annotation(item)
+            if command:
+                print(command)
     summary = os.environ.get("GITHUB_STEP_SUMMARY", "")
     if summary:
         with open(summary, "a", encoding="utf-8") as handle:
-            handle.write(f"```\n{text}\n```\n")
-    return 1 if verify_code or gate_code else 0
+            handle.write(render_summary(result, evidence))
+    return 1 if verify_code or result.verdict != "passed" else 0
 
 
 def cmd_hook(args: argparse.Namespace) -> int:
@@ -132,6 +215,7 @@ def cmd_hook(args: argparse.Namespace) -> int:
     if args.stage == "ci":
         return _ci(root)
     criteria = load_criteria(root)
-    code, text = _gate(root, criteria, current_branch(root), False, pushing=True)
-    print(text)
-    return code
+    # A push goes through when nothing failed. Checks that could not run are shown, not hidden.
+    result = evaluate(root, criteria, branch=current_branch(root), ci=False, pushing=True)
+    print(render_gate(result))
+    return 0 if result.passed else 1
