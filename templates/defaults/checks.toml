@@ -11,7 +11,23 @@ paths = [
     ".github/CODEOWNERS",
     "docs/CODEOWNERS",
     "THREAT-MODEL.md",
+    "vendor/skills.lock",
     ".gitleaks.toml",
     ".gitleaksignore",
     ".github/workflows/**",
+]
+
+# 스킬 점검(skills)이 살피는 경로. 프로젝트는 gatejigi.toml 의 [vet] paths 로 더할 수만 있음.
+[vet]
+paths = [
+    "vendor/skills/**",
+    ".claude/skills/**",
+    ".claude/agents/**",
+    ".claude/commands/**",
+    ".claude/hooks/**",
+    ".agents/skills/**",
+    ".gemini/skills/**",
+    ".gemini/commands/**",
+    ".github/skills/**",
+    ".github/agents/**",
 ]

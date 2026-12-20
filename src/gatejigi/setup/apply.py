@@ -8,7 +8,13 @@ from gatejigi.hosts import HOSTS
 from gatejigi.resources import data_root
 from gatejigi.setup.lock import LOCK_NAME, Lock, LockEntry, sha256_bytes
 from gatejigi.setup.paths import safe_dest
-from gatejigi.setup.plan import HOOK_STAGES, IGNORE_FILE, Action
+from gatejigi.setup.plan import (
+    HOOK_STAGES,
+    IGNORE_FILE,
+    THREAT_MODEL,
+    THREAT_MODEL_SOURCE,
+    Action,
+)
 
 __all__ = ["apply_plan", "check", "safe_dest", "uninstall", "UninstallResult"]
 
@@ -96,6 +102,7 @@ def uninstall(root: Path, lock: Lock) -> UninstallResult:
     }
     ignore = safe_dest(root, IGNORE_FILE)
     lock_path = safe_dest(root, LOCK_NAME)
+    frame = safe_dest(root, THREAT_MODEL)
 
     result = UninstallResult()
     for dest, path in files.items():
@@ -128,6 +135,11 @@ def uninstall(root: Path, lock: Lock) -> UninstallResult:
             result.removed.append(dest)
         elif codec.registered(path.read_text("utf-8", "replace")):
             result.kept_modified.append(dest)
+
+    # The threat model frame goes only while nobody has written in it.
+    if frame.is_file() and frame.read_bytes() == (data_root() / THREAT_MODEL_SOURCE).read_bytes():
+        frame.unlink()
+        result.removed.append(THREAT_MODEL)
 
     if lock.gitignore_lines and ignore.is_file():
         lines = ignore.read_text(encoding="utf-8").splitlines()

@@ -60,6 +60,7 @@ date: 2026-12-12
 | 스킬(`SKILL.md`) | 지원 (`.claude/skills`) | 지원 (`.agents/skills`) | 확인 필요 (`.gemini/skills` 잠정) | 지원 (`.github/skills`) |
 | `AGENTS.md` 로드 | `CLAUDE.md` 경유 | 지원 | `GEMINI.md` 경유 | 지원 |
 | guard hook | 지원 | 확인 필요 | 미지원 | 지원 (Claude 설정의 PreToolUse 실행, 신뢰한 폴더) |
+| 작업 종료 단계 hook | 확인 필요 | 확인 필요 | 확인 필요 | 확인 필요 |
 | subagent 분리 (`verifier`, `attacker`) | 지원 | 확인 필요 | 확인 필요 | 에이전트 정의 지원 |
 | 내장 평가 | `claude plugin eval` | 없음 | 없음 | 없음 |
 | 사용량 자동 기록 | 지원 | 세션 기록에서 추출 | 미지원 | 미지원 |
@@ -75,6 +76,7 @@ date: 2026-12-12
   - Claude Code 2.1.332: `.claude/settings.json` 의 hook 이 실행되어 비밀 파일을 읽는 명령이 거부됨
   - Copilot CLI 1.0.102: `--trust-folder` 로 실행하면 `.claude/settings.json` 의 hook 이 실행되어 비밀 파일을 읽는 명령, 파일 보기, 파일 생성이 거부됨. 신뢰하지 않은 폴더에서는 프로젝트 hook 이 실행되지 않음
   - Copilot CLI 가 보내는 입력: Claude 도구 이름(`Bash`, `Read`, `Edit`, `Write`)과 `tool_input`. 파일 경로는 `path`, 수정 내용은 `old_str`·`new_str`, 생성 내용은 `file_text`
+- 작업 종료 단계 hook: 호스트가 작업을 끝내려 할 때 `gatejigi hook stop` 을 실행. 변경이 있는데 현재 트리의 증거가 없거나 gate 가 실패이면 그 사실과 다시 실행할 명령을 에이전트에게 전달. 끝내는 것을 막는 강제 수단이 아니라 알림이며, 강제는 git hook 과 CI
 - "확인 필요"는 직접 확인하지 않은 항목. P0 에서 각 CLI 의 현재 버전으로 확인해 표를 확정
 - 스킬을 읽지 못하는 호스트가 있으면 그 호스트는 `AGENTS.md` 에 playbook 경로를 적어 직접 읽게 하는 방식으로 대체
 

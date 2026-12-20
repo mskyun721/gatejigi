@@ -215,6 +215,16 @@ def changed_lines(root: Path, since: str | None, tree: str | None = None) -> dic
     return dict(sorted(counts.items()))
 
 
+def added_lines(root: Path, since: str, tree: str, path: str) -> list[str]:
+    """Lines the change adds to one file. Every line when the file is new."""
+    out = git(root, "diff", "-U0", *_DIFF_FLAGS, since, tree, "--", path)
+    return [
+        line[1:]
+        for line in out.splitlines()
+        if line.startswith("+") and not line.startswith("+++ ")
+    ]
+
+
 def current_branch(root: Path) -> str | None:
     done = _run(root, ("symbolic-ref", "--quiet", "--short", "HEAD"), None)
     value = done.stdout.decode().strip()

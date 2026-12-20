@@ -3,7 +3,7 @@
 import re
 from pathlib import Path
 
-from gatejigi.core.config import REGRESSION, Config, Patterns
+from gatejigi.core.config import REGRESSION, Config, Patterns, SecurityPatterns
 from gatejigi.core.git import read_blob, read_text
 from gatejigi.core.paths import matching
 
@@ -79,6 +79,28 @@ def find_test_weakening(
     return acks
 
 
+def find_security_weakening(
+    root: Path,
+    since: str,
+    tree: str,
+    paths: list[str],
+    tests: Patterns,
+    security: SecurityPatterns,
+) -> list[str]:
+    """Fewer security controls, or more switches that turn one off, in code that is not a test."""
+    acks: list[str] = []
+    skipped = set(matching(tests.paths, paths))
+    for path in sorted(set(paths) - skipped):
+        old, new = read_text(root, since, path), read_text(root, tree, path)
+        had, has = _count(security.controls, old), _count(security.controls, new)
+        if has < had:
+            what = "파일 삭제" if new is None else f"{had} → {has}"
+            acks.append(f"보안 통제 표현 감소: {path} ({what})")
+        if _count(security.disables, new) > _count(security.disables, old):
+            acks.append(f"보안 해제 표현 추가: {path}")
+    return acks
+
+
 def find_config_weakening(judged: Config, current: Config) -> list[str]:
     """Compare the config a change is judged by with the one it proposes."""
     acks: list[str] = []
@@ -100,4 +122,14 @@ def find_config_weakening(judged: Config, current: Config) -> list[str]:
             acks.append(f"격리 목록 추가: {entry.check} ({entry.reason}, {entry.date})")
     if current.patterns != judged.patterns:
         acks.append("테스트 인식 패턴 변경: [tests]")
+    if current.security != judged.security:
+        acks.append("보안 통제 패턴 변경: [security]")
+    if current.dependencies != judged.dependencies:
+        acks.append("의존성 파일 패턴 변경: [dependencies]")
+    accepted = set(judged.vet_allow)
+    for allow in current.vet_allow:
+        if allow not in accepted:
+            acks.append(
+                f"스킬 점검 예외 추가: {allow.path} {allow.rule} ({allow.reason}, ~{allow.expires})"
+            )
     return acks

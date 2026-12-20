@@ -23,3 +23,20 @@ paths = [
     "**/konsist/**",
     "**/archunit*.properties",
 ]
+
+[dependencies]
+manifests = [
+    "**/build.gradle.kts",
+    "**/build.gradle",
+    "**/settings.gradle.kts",
+    "**/settings.gradle",
+    "**/libs.versions.toml",
+    "buildSrc/**",
+]
+locks = ["**/gradle.lockfile", "**/verification-metadata.xml"]
+floating = ''':\+["')]|\d\.\+["')]|\blatest\.(?:release|integration)\b|["']latest["']|[:"'][\[(][^"'\n,]*,[^"'\n]*[\])]["']'''
+
+[security]
+controls = '''@(?:PreAuthorize|PostAuthorize|PreFilter|PostFilter|Secured|RolesAllowed|Valid|Validated|AuthenticationPrincipal)\b|\.(?:authenticated|hasRole|hasAnyRole|hasAuthority|hasAnyAuthority|access|denyAll)[ \t]*\(|\bauthorizeExchange\b|\bauthorizeHttpRequests\b|\boauth2ResourceServer\b'''
+disables = '''\.permitAll[ \t]*\(|\bcsrf[ \t]*\{[^}\n]{0,40}disable|\.csrf\(\)\.disable\(\)|\bcors[ \t]*\{[^}\n]{0,40}disable|allowedOrigins[ \t]*=[ \t]*listOf\([ \t]*"\*"|addAllowedOrigin(?:Pattern)?\([ \t]*"\*"|\bweb\.ignoring\(|InsecureTrustManagerFactory|TrustAll\w*|NoopHostnameVerifier|ALLOW_ALL_HOSTNAME_VERIFIER|@Suppress\w*\([^)\n]*(?:Security|Injection)'''
+

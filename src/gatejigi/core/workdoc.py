@@ -15,6 +15,7 @@ class WorkDoc:
     risk: str
     risk_reason: str
     base: str
+    threats: int = 0  # misuse cases listed in the threat model section
 
 
 def work_key(branch: str | None) -> tuple[str, str] | None:
@@ -47,6 +48,21 @@ def _front_matter(text: str) -> dict[str, str]:
     raise GatejigiError("WORK.md front-matter 가 닫히지 않음")
 
 
+_THREAT_HEADING = re.compile(r"^##[ \t]+(?:위협 모델|threat model)[ \t]*$", re.I)
+_LIST_ITEM = re.compile(r"^(?:[-*+]|\d+[.)])[ \t]+\S")
+
+
+def _count_threats(text: str) -> int:
+    """Top-level list items under the threat model heading, up to the next heading."""
+    count, inside = 0, False
+    for line in text.splitlines():
+        if line.startswith("## ") or line.startswith("# "):
+            inside = _THREAT_HEADING.match(line) is not None
+        elif inside and _LIST_ITEM.match(line):
+            count += 1
+    return count
+
+
 def parse_workdoc(text: str) -> WorkDoc:
     fields = _front_matter(text)
     extra = sorted(set(fields) - set(WORK_FIELDS))
@@ -60,4 +76,10 @@ def parse_workdoc(text: str) -> WorkDoc:
     reason = fields.get("risk_reason", "")
     if risk == "high" and not reason:
         raise GatejigiError("WORK.md 의 risk: high 에는 risk_reason 필요")
-    return WorkDoc(type=fields["type"], risk=risk, risk_reason=reason, base=fields.get("base", ""))
+    return WorkDoc(
+        type=fields["type"],
+        risk=risk,
+        risk_reason=reason,
+        base=fields.get("base", ""),
+        threats=_count_threats(text),
+    )

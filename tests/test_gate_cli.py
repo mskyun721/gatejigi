@@ -1,3 +1,4 @@
+import json
 import os
 import shutil
 import stat
@@ -161,3 +162,49 @@ def test_not_a_git_repository_is_one_line_error_exit_1(tmp_path, command, capsys
 def test_missing_config_is_one_line_error(project, capsys):
     assert main(["verify", "--root", str(project)]) == 1
     assert "gatejigi setup" in capsys.readouterr().err
+
+
+def missing_scanner(root):
+    (root / "gatejigi.toml").write_text(
+        '[project]\nbase = "main"\n'
+        f"[checks.static]\nargv = {OK}\n[checks.unit]\nargv = {OK}\n"
+        '[checks.secrets]\nargv = ["no-such-scanner"]\n'
+    )
+    commit(root)
+
+
+def test_gate_that_could_not_decide_exits_2_and_push_still_goes_through(repo, capsys):
+    missing_scanner(repo)
+    assert main(["verify", "--root", str(repo)]) == 0
+    capsys.readouterr()
+    assert main(["gate", "--root", str(repo)]) == 2
+    out = capsys.readouterr().out
+    assert out.splitlines()[0] == "gate: 미완" and "판정하지 못함:" in out
+    assert main(["hook", "pre-push", "--root", str(repo)]) == 0
+    assert "gate: 미완" in capsys.readouterr().out
+
+
+def test_gate_json_carries_the_verdict_and_exit_code(repo, capsys):
+    missing_scanner(repo)
+    main(["verify", "--root", str(repo)])
+    capsys.readouterr()
+    assert main(["gate", "--root", str(repo), "--format", "json"]) == 2
+    data = json.loads(capsys.readouterr().out)
+    assert (data["verdict"], data["exit_code"]) == ("incomplete", 2)
+    assert data["failures"] == [] and data["incomplete"][0].startswith("secrets:")
+
+
+def test_ci_summary_is_a_table_and_failures_are_annotated(
+    repo, tmp_path_factory, monkeypatch, capsys
+):
+    write_config(repo, unit=FAIL)
+    commit(repo)
+    summary = tmp_path_factory.mktemp("summary") / "summary.md"
+    monkeypatch.delenv("GITHUB_BASE_REF", raising=False)
+    monkeypatch.delenv("GITHUB_HEAD_REF", raising=False)
+    monkeypatch.setenv("GITHUB_STEP_SUMMARY", str(summary))
+    monkeypatch.setenv("GITHUB_ACTIONS", "true")
+    assert main(["hook", "ci", "--root", str(repo)]) == 1
+    text = summary.read_text()
+    assert "### gatejigi gate: 실패" in text and "| unit | failed |" in text
+    assert "::error title=gatejigi gate::unit: failed" in capsys.readouterr().out

@@ -12,6 +12,8 @@ from gatejigi.errors import GatejigiError
 from gatejigi.hosts import HOSTS
 from gatejigi.hosts.base import GuardRequest
 from gatejigi.security.guard import Finding, check_command, check_path, load_rules
+from gatejigi.security.skills_lock import LOCK_PATH, check_lock
+from gatejigi.security.vet import content_hash, render_report, vet_path
 
 PREFIX = "gatejigi guard"
 
@@ -85,3 +87,22 @@ def cmd_guard(args: argparse.Namespace) -> int:
         # The reason can quote text from the event; keep it printable whatever that was.
         print(codec.render(decision, reason.encode("utf-8", "replace").decode("utf-8")))
     return 0
+
+
+def cmd_skill(args: argparse.Namespace) -> int:
+    if args.action == "check":
+        problems = check_lock(Path(args.path or "."))
+        for problem in problems:
+            print(problem)
+        if not problems:
+            print(f"{LOCK_PATH}: 일치")
+        return 1 if problems else 0
+    if not args.path:
+        raise GatejigiError(f"경로 필요: gatejigi skill {args.action} <경로>")
+    target = Path(args.path)
+    if args.action == "hash":
+        print(content_hash(target))
+        return 0
+    report = vet_path(target)
+    print(render_report(report))
+    return 1 if report.count("high") else 0

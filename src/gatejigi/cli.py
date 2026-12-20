@@ -7,7 +7,7 @@ from gatejigi import __version__
 from gatejigi.checks.commands import cmd_gate, cmd_hook, cmd_verify
 from gatejigi.errors import GatejigiError
 from gatejigi.hosts import guard_hosts
-from gatejigi.security.commands import cmd_guard
+from gatejigi.security.commands import cmd_guard, cmd_skill
 from gatejigi.setup.commands import cmd_doctor, cmd_setup, cmd_uninstall
 
 Handler = Callable[[argparse.Namespace], int]
@@ -35,7 +35,7 @@ COMMANDS: dict[str, CommandSpec] = {
         CommandSpec("update", "관리 파일을 새 버전으로 갱신", "P0.5", None),
         CommandSpec("verify", "검사를 실행하고 증거를 기록", None, cmd_verify),
         CommandSpec("gate", "증거로 통과 여부를 판정", None, cmd_gate),
-        CommandSpec("skill", "스킬 점검 (skill vet)", "P2", None),
+        CommandSpec("skill", "스킬 점검과 외부 스킬 기록 확인", None, cmd_skill),
         CommandSpec("eval", "스킬 변경 실험과 호스트 스모크", "P3", None),
         CommandSpec("usage", "토큰·비용 사용량 조회", "P6", None),
         CommandSpec("report", "주간 지표 보고", "P6", None),
@@ -72,9 +72,17 @@ def _build_parser() -> argparse.ArgumentParser:
                 action="store_true",
                 help="회귀 증명 실행: 바뀐 테스트가 base 에서 실패하고 현재 트리에서 통과하는지",
             )
+        if spec.name == "skill":
+            p.add_argument(
+                "action",
+                choices=("vet", "hash", "check"),
+                help="vet: 정적 점검, hash: 내용 해시 출력, check: 외부 스킬 기록과 대조",
+            )
+            p.add_argument("path", nargs="?", help="vet·hash: 스킬 경로, check: 프로젝트 경로")
         if spec.name == "gate":
             p.add_argument("--branch", help="작업 문서를 찾을 브랜치 이름 (기본: 현재 브랜치)")
             p.add_argument("--ci", action="store_true", help="CI 기준으로 판정")
+            p.add_argument("--format", choices=("text", "json"), default="text", help="출력 형식")
         if spec.name == "hook":
             p.add_argument("stage", choices=("pre-commit", "pre-push", "ci", GUARD_STAGE))
             p.add_argument("--host", choices=guard_hosts(), help="guard 단계를 부르는 호스트")

@@ -2,6 +2,7 @@ import json
 import re
 from dataclasses import dataclass
 from pathlib import Path
+from typing import Literal
 
 from gatejigi.core.config import (
     BUILTIN_CHECKS,
@@ -13,17 +14,34 @@ from gatejigi.core.config import (
     read_worktree_config,
     regression_hash,
 )
+from gatejigi.core.deps import find_dependency_issues
 from gatejigi.core.evidence import Evidence, read_evidence
-from gatejigi.core.git import changed_lines, changed_paths, head_tree, merge_base, tree_hash
+from gatejigi.core.git import (
+    changed_lines,
+    changed_paths,
+    head_tree,
+    merge_base,
+    show_file,
+    tree_hash,
+)
 from gatejigi.core.paths import match_path, matching
-from gatejigi.core.weakening import find_config_weakening, find_test_weakening
+from gatejigi.core.weakening import (
+    find_config_weakening,
+    find_security_weakening,
+    find_test_weakening,
+)
 from gatejigi.core.workdoc import WorkDoc, parse_workdoc, work_key, workdoc_path
 from gatejigi.errors import GatejigiError
 from gatejigi.resources import data_root
 
 OMIT_WORKDOC_MAX_LINES = 50
 LARGE_CHANGE_LINES = 500
-BUILTIN_HASHES = {"conflicts": "builtin:conflicts:1"}
+BUILTIN_HASHES = {"conflicts": "builtin:conflicts:1", "skills": "builtin:skills:1"}
+SKILLS = "skills"
+THREAT_MODEL = "THREAT-MODEL.md"
+THREAT_MODEL_SOURCE = "templates/defaults/THREAT-MODEL.md"
+THREAT_MODEL_MAX_LINES = 250
+MIN_THREATS = 3
 
 
 __all__ = ["GateResult", "evaluate", "match_path"]
@@ -34,10 +52,18 @@ class GateResult:
     failures: tuple[str, ...]
     acks: tuple[str, ...]
     warnings: tuple[str, ...]
+    incomplete: tuple[str, ...] = ()  # required checks that could not run: nothing to judge by
 
     @property
     def passed(self) -> bool:
+        """Nothing failed. An incomplete result also counts: it does not stop a local push."""
         return not self.failures
+
+    @property
+    def verdict(self) -> Literal["passed", "failed", "incomplete"]:
+        if self.failures:
+            return "failed"
+        return "incomplete" if self.incomplete else "passed"
 
 
 def _is_logic(path: str) -> bool:
@@ -86,8 +112,8 @@ def _managed_files(root: Path) -> set[str]:
 
 def _check_failures(
     criteria: Criteria, evidence: Evidence, ci: bool, work_type: str | None, since: str | None
-) -> tuple[list[str], list[str], list[str]]:
-    failures, acks, warnings = [], [], []
+) -> tuple[list[str], list[str], list[str], list[str]]:
+    failures, acks, warnings, incomplete = [], [], [], []
     checks = criteria.config.checks
     quarantined = {q.check: q for q in criteria.config.quarantine}
     required = [
@@ -115,14 +141,15 @@ def _check_failures(
         elif result.command_hash != expected:
             failures.append(f"{name}: 검사 정의 또는 base 가 증거와 다름 ({rerun})")
         elif result.status == "passed":
-            continue
+            if name == SKILLS and result.summary.get("review"):
+                acks.append(f"스킬 점검: {result.note} (gatejigi verify --only {SKILLS})")
         elif result.status == "blocked":
             security = name in checks and checks[name].security
             message = f"{name}: 실행하지 못함 ({result.note or '사유 없음'})"
             if name == REGRESSION:
                 acks.append(message + " — 지정 검토자 확인 필요")
             elif security and not ci:
-                warnings.append(message + " — 도구 설치 후 다시 실행. CI 에서는 실패")
+                incomplete.append(message + " — 도구 설치 후 다시 실행. CI 에서는 실패")
             else:
                 failures.append(message)
         elif result.status == "flaky" and name in quarantined:
@@ -132,6 +159,46 @@ def _check_failures(
             detail = f", 로그 {result.log}" if result.log else ""
             note = f" {result.note}" if result.note else ""
             failures.append(f"{name}: {result.status}{note} ({rerun}{detail})")
+    return failures, acks, warnings, incomplete
+
+
+def threat_model_filled(text: str) -> bool:
+    """True once the file holds something the shipped frame does not."""
+    frame = (data_root() / THREAT_MODEL_SOURCE).read_text(encoding="utf-8")
+    known = {line.strip() for line in frame.splitlines()}
+    return any(line.strip() and line.strip() not in known for line in text.splitlines())
+
+
+def _threat_model(
+    root: Path, criteria: Criteria, doc: WorkDoc
+) -> tuple[list[str], list[str], list[str]]:
+    """What risk: high work needs: the project threat model and the misuse cases of this change."""
+    failures, acks, warnings = [], [], []
+    text = show_file(root, criteria.base_rev, THREAT_MODEL) if criteria.base_rev else None
+    if text is None or not threat_model_filled(text):
+        # Nothing to judge by on the base yet (absent, or the empty frame setup placed).
+        path = root / THREAT_MODEL
+        try:
+            text = path.read_text(encoding="utf-8") if path.is_file() else None
+        except (OSError, UnicodeDecodeError):
+            text = None
+        if text is not None and threat_model_filled(text):
+            acks.append(f"{THREAT_MODEL} 첫 도입: 현재 파일로 판정함")
+    if text is None:
+        failures.append(
+            f"{THREAT_MODEL} 없음: risk: high 작업에 필요 (gatejigi setup 이 틀을 놓음)"
+        )
+    elif not threat_model_filled(text):
+        failures.append(
+            f"{THREAT_MODEL} 가 빈 틀 그대로임: 자산·진입점·신뢰 경계·범위 밖을 채울 것"
+        )
+    elif len(text.splitlines()) > THREAT_MODEL_MAX_LINES:
+        warnings.append(f"{THREAT_MODEL} 가 {THREAT_MODEL_MAX_LINES}줄을 넘음")
+    if doc.threats < MIN_THREATS:
+        failures.append(
+            f"WORK.md 의 '## 위협 모델' 절에 오용 사례 {MIN_THREATS}개 이상 필요 "
+            f"(현재 {doc.threats}개): 사례마다 막는 검사 또는 테스트를 적을 것"
+        )
     return failures, acks, warnings
 
 
@@ -160,6 +227,7 @@ def evaluate(
 ) -> GateResult:
     failures: list[str] = []
     warnings: list[str] = []
+    incomplete: list[str] = []
     acks: list[str] = list(criteria.acks)
 
     if criteria.base_missing and ci:
@@ -184,7 +252,7 @@ def evaluate(
         failures.append("현재 작업 트리의 증거 없음: gatejigi verify 실행")
     else:
         work = work_key(branch)
-        check_failures, check_acks, check_warnings = _check_failures(
+        check_failures, check_acks, check_warnings, incomplete = _check_failures(
             criteria, evidence, ci, work[0] if work else None, since
         )
         failures += check_failures
@@ -203,6 +271,14 @@ def evaluate(
         acks.append(f"판정 기준·CI 파일 변경: {path}")
     if since:
         acks += find_test_weakening(root, since, tree, paths, criteria.config.patterns)
+        acks += find_security_weakening(
+            root, since, tree, paths, criteria.config.patterns, criteria.config.security
+        )
+        dep_failures, dep_acks = find_dependency_issues(
+            root, since, tree, paths, criteria.config.dependencies
+        )
+        failures += dep_failures
+        acks += dep_acks
     if criteria.source == "base":
         current = read_worktree_config(root)
         if current is not None:
@@ -225,9 +301,15 @@ def evaluate(
         failures.append(f"위험 경로 변경인데 risk: high 가 아님: {shown}")
     if doc is not None and doc.risk == "high":
         acks.append("risk: high: 지정 검토자 확인 필요")
+        threat_failures, threat_acks, threat_warnings = _threat_model(root, criteria, doc)
+        failures += threat_failures
+        acks += threat_acks
+        warnings += threat_warnings
     if logic_lines > LARGE_CHANGE_LINES:
         warnings.append(
             f"로직 변경 {logic_lines}줄: {LARGE_CHANGE_LINES}줄을 넘음, 나누는 것을 권장"
         )
 
-    return GateResult(tuple(failures), tuple(dict.fromkeys(acks)), tuple(warnings))
+    return GateResult(
+        tuple(failures), tuple(dict.fromkeys(acks)), tuple(warnings), tuple(incomplete)
+    )

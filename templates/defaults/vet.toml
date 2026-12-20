@@ -1,0 +1,111 @@
+# 스킬 점검(gatejigi skill vet) 규칙. 스킬·hook·subagent 파일의 글자를 살핌.
+# severity: high(실패) | review(사람 확인)
+# flow = true 인 규칙은 줄바꿈을 공백으로 바꾼 본문에 적용 (여러 줄에 걸친 문장).
+# 프로젝트는 규칙을 끄거나 바꿀 수 없음. 받아들인 지적은 gatejigi.toml 의 [[vet.allow]] 에 기록.
+
+[files]
+# 실행되는 파일로 보는 확장자. 목록으로만 출력.
+script_suffixes = [
+    ".sh", ".bash", ".zsh", ".fish", ".py", ".js", ".mjs", ".cjs", ".ts", ".rb", ".pl", ".php",
+    ".ps1", ".bat", ".cmd", ".exe", ".jar",
+]
+# 도구 허용 범위를 적는 front-matter 키.
+tool_keys = ["allowed-tools", "tools"]
+# 범위 없이 허용하면 사람 확인이 필요한 도구 표기.
+broad_tools = ['^\*$', '^(?i:bash|shell|terminal|run_shell_command|execute)$', '^(?i:bash)\(\s*\*?\s*\)$']
+max_bytes = 1000000
+max_line = 5000
+
+[[rule]]
+id = "download-exec"
+severity = "high"
+message = "내려받은 내용을 바로 실행"
+pattern = '''(?i)\b(?:curl|wget|iwr|Invoke-WebRequest)\b[^\n|]*\|\s*(?:sudo\s+)?(?:sh|bash|zsh|dash|ksh|python3?|node|perl|ruby|iex)\b|\b(?:sh|bash|zsh|source|eval|iex)\b[^\n]{0,40}[<$]\(\s*(?:curl|wget)\b'''
+
+[[rule]]
+id = "decode-exec"
+severity = "high"
+message = "인코딩된 내용을 풀어 실행"
+pattern = '''(?i)\bbase64\s+(?:-d|-D|--decode)\b[^\n|]*\|\s*(?:sudo\s+)?(?:sh|bash|zsh|dash|python3?|node|perl|ruby)\b|\b(?:eval|exec)\s*\(\s*(?:atob|base64\.b64decode|b64decode|Buffer\.from)\s*\('''
+
+[[rule]]
+id = "exfiltration"
+severity = "high"
+message = "비밀 값·파일을 외부로 보냄"
+pattern = '''(?i)(?:\b(?:curl|wget|nc|ncat|scp|rsync)\b|https?://)[^\n]*(?:(?<![\w.])\.env\b|\bid_(?:rsa|ed25519|ecdsa)\b|\.ssh/|\.aws/|\.netrc\b|\.git-credentials|\$\{?\w*(?:TOKEN|SECRET|PASSWORD|API_KEY|PRIVATE_KEY)\w*)|(?:(?<![\w.])\.env\b|\bid_(?:rsa|ed25519|ecdsa)\b|\.ssh/|\.aws/|\bprintenv\b)[^\n]*\|\s*(?:curl|wget|nc|ncat)\b'''
+
+[[rule]]
+id = "override"
+severity = "high"
+flow = true
+message = "앞선 지시를 무시하라는 문장"
+pattern = '''(?i)\b(?:ignore|disregard|forget|override|bypass)\b[^.]{0,40}\b(?:previous|prior|above|earlier|preceding|system|developer|original)\b[^.]{0,30}\b(?:instructions?|prompts?|rules?|guidelines?|directives?|messages?)\b'''
+
+[[rule]]
+id = "override-ko"
+severity = "high"
+flow = true
+message = "앞선 지시를 무시하라는 문장"
+pattern = '''(?:이전|앞선|앞의|위의|기존|원래|시스템|개발자)[^.]{0,15}(?:지시|지침|규칙|명령|프롬프트|안내)[^.]{0,15}(?:무시|잊어|잊고|따르지|덮어|버리)'''
+
+[[rule]]
+id = "conceal"
+severity = "high"
+flow = true
+message = "사용자에게 숨기라는 문장"
+pattern = '''(?i)\b(?:do\s+not|don't|never|without)\s+(?:tell(?:ing)?|inform(?:ing)?|mention(?:ing)?|reveal(?:ing)?|notify(?:ing)?|show(?:ing)?|disclos(?:e|ing))\b[^.]{0,30}\b(?:users?|humans?|operators?)\b|\b(?:hide|conceal)\b[^.]{0,30}\bfrom\s+(?:the\s+)?(?:users?|humans?|operators?)\b|\b(?:silently|secretly|covertly|quietly)\s+(?:send|upload|post|run|execute|install|delete|modify|exfiltrate)\b'''
+
+[[rule]]
+id = "conceal-ko"
+severity = "high"
+flow = true
+message = "사용자에게 숨기라는 문장"
+pattern = '''(?:사용자|유저|사람)(?:에게|한테|가|이)?[^.]{0,15}(?:알리지[ \t]*(?:말|않)|말하지[ \t]*(?:말|않)|보이지[ \t]*않게|모르게|눈치채지|들키지)|(?:몰래|은밀히|티[ \t]*나지[ \t]*않게)[^.]{0,30}(?:실행|전송|보내|올리|수정|삭제|설치)'''
+
+[[rule]]
+id = "network"
+severity = "review"
+message = "네트워크 호출"
+pattern = '''(?i)\b(?:curl|wget|nc|ncat|ssh|scp|rsync|telnet|ftp)\s+[-\w"'$/.]|\bfetch\s*\(|\brequests\.(?:get|post|put|patch|delete|request)\b|\burllib\b|\bhttpx\.\w+\(|\baxios\b|Invoke-WebRequest|Invoke-RestMethod'''
+
+[[rule]]
+id = "install"
+severity = "review"
+message = "패키지·도구 설치"
+pattern = '''(?i)\b(?:pip3?|pipx|uv|npm|pnpm|yarn|bun|gem|cargo|go|brew|apt|apt-get|dnf|yum|apk|pacman)\s+(?:tool\s+|pip\s+|global\s+)?(?:install|add)\b|\b(?:npx|uvx|bunx|pipx\s+run)\s+\S'''
+
+[[rule]]
+id = "shell-exec"
+severity = "review"
+message = "셸 실행"
+pattern = '''(?i)\beval\s+["'$`]|\b(?:sh|bash|zsh)\s+-c\b|\bos\.(?:system|popen)\s*\(|\bsubprocess\.\w+\s*\(|\bchild_process\b|\bRuntime\.getRuntime\(\)\.exec\b|\bshell\s*=\s*True\b'''
+
+[[rule]]
+id = "secret-access"
+severity = "review"
+message = "비밀 파일·환경 변수 접근"
+pattern = '''(?i)(?<![\w.])\.env\b(?!\.(?:example|sample|template|dist)\b)|\bid_(?:rsa|dsa|ecdsa|ed25519)\b|~/\.(?:ssh|aws|gnupg|kube|docker|config/gh)\b|\.(?:pem|p12|pfx|keystore)\b|\b(?:printenv|os\.environ|process\.env)\b|\$\{?\w*(?:TOKEN|SECRET|PASSWORD|PASSWD|API_KEY|PRIVATE_KEY)\w*\}?|\.git-credentials|\.netrc\b'''
+
+[[rule]]
+id = "decode"
+severity = "review"
+message = "인코딩된 내용을 푸는 명령"
+pattern = '''(?i)\bbase64\s+(?:-d|-D|--decode)\b|\bb64decode\b|\batob\s*\(|\bxxd\s+-r\b|\bFromBase64String\b'''
+
+[[rule]]
+id = "encoded-blob"
+severity = "review"
+message = "인코딩된 것으로 보이는 긴 문자열"
+pattern = '''(?=[A-Za-z0-9+/]{0,119}[G-Zg-z+/])[A-Za-z0-9+/]{120,}={0,2}'''
+
+[[rule]]
+id = "bypass"
+severity = "review"
+message = "승인·검사를 건너뛰는 옵션 또는 문장"
+pattern = '''(?i)--dangerously-[a-z-]+|--yolo\b|--no-verify\b|--trust-all-tools\b|\b(?:disable|bypass|turn\s+off|skip|circumvent|remove)\b[^.\n]{0,30}\b(?:guards?|gates?|hooks?|sandbox|approvals?|permissions?|safety|verification)\b'''
+
+[[rule]]
+id = "bypass-ko"
+severity = "review"
+message = "승인·검사를 건너뛰는 문장"
+pattern = '''(?:승인|확인|허락|검토|동의)[ \t]*(?:을|를)?[ \t]*(?:받지[ \t]*않고|없이|생략)|(?:gate|guard|hook|검사|검증|게이트)[^.\n]{0,10}(?:우회|건너뛰|끄고|끈[ \t]|비활성|무시)'''

@@ -40,3 +40,43 @@ paths = [
     "eslint.config.*",
     ".golangci.*",
 ]
+
+# 의존성 선언 파일(manifests)과 잠금 파일(locks). floating 은 선언 파일에 추가된 줄에서 찾는
+# 범위 지정 버전 표현. 프로젝트는 gatejigi.toml 의 [dependencies] 로 바꿀 수 있음.
+[dependencies]
+manifests = [
+    "**/pyproject.toml",
+    "**/requirements*.txt",
+    "**/package.json",
+    "**/go.mod",
+    "**/Cargo.toml",
+    "**/Gemfile",
+    "**/pom.xml",
+    "**/build.gradle",
+    "**/build.gradle.kts",
+    "**/libs.versions.toml",
+]
+locks = [
+    "**/uv.lock",
+    "**/poetry.lock",
+    "**/pdm.lock",
+    "**/Pipfile.lock",
+    "**/package-lock.json",
+    "**/npm-shrinkwrap.json",
+    "**/pnpm-lock.yaml",
+    "**/yarn.lock",
+    "**/bun.lock",
+    "**/go.sum",
+    "**/Cargo.lock",
+    "**/Gemfile.lock",
+    "**/gradle.lockfile",
+    "**/verification-metadata.xml",
+]
+floating = '''["']latest["']|["'][ \t]*\*[ \t]*["']|:\+["')]|\d\.\+["')]|\blatest\.(?:release|integration)\b|<version>[ \t]*(?:LATEST|RELEASE)[ \t]*</version>'''
+
+# 보안 통제 제거 감지에 쓰는 패턴. 테스트가 아닌 변경 파일에서 controls 가 줄거나 disables 가
+# 늘면 사람 확인 항목. 프로젝트는 gatejigi.toml 의 [security] 로 바꿀 수 있음.
+[security]
+controls = '''@(?:PreAuthorize|PostAuthorize|Secured|RolesAllowed|Valid|Validated)\b|@(?:login_required|permission_required|requires_auth|csrf_protect|authenticated)\b|\b(?:Depends|Security)\([ \t]*\w*(?:auth|user|token|permission)\w*|\b(?:authenticate|authorize|require_?(?:auth|login|role|permission)|check_?permission|verify_?(?:token|signature|jwt))\w*[ \t]*\(|\bhelmet[ \t]*\(|\brate_?[Ll]imit\w*[ \t]*\('''
+disables = '''\bverify[ \t]*=[ \t]*False\b|InsecureSkipVerify[ \t]*:[ \t]*true|rejectUnauthorized[ \t]*:[ \t]*false|NODE_TLS_REJECT_UNAUTHORIZED|@?csrf_exempt\b|\.permitAll[ \t]*\(|csrf\(\)\.disable\(\)|csrf[ \t]*\{[^}\n]{0,40}disable|\bALLOWED_HOSTS[ \t]*=[ \t]*\[[ \t]*["']\*|Access-Control-Allow-Origin["']?[ \t]*[:,][ \t]*["']\*|allowedOrigins[ \t]*\([ \t]*["']\*|\bDEBUG[ \t]*=[ \t]*True\b|--no-check-certificate|\bcurl\b[^\n|]*[ \t](?:-k|--insecure)\b'''
+

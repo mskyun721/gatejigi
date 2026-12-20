@@ -13,6 +13,8 @@ Status = Literal["create", "unchanged", "conflict", "append", "skip"]
 CONFIG_NAME = "gatejigi.toml"
 IGNORE_FILE = ".gitignore"
 IGNORE_LINE = ".gatejigi/"
+THREAT_MODEL = "THREAT-MODEL.md"
+THREAT_MODEL_SOURCE = "templates/defaults/THREAT-MODEL.md"
 HOOK_STAGES = ("pre-commit", "pre-push")
 UNSET_SOURCE = b"<owner>/<repo>"
 _CI_DEST = {"github-actions": ".github/workflows/gatejigi.yml"}
@@ -83,6 +85,13 @@ def build_plan(
         actions.append(Action(CONFIG_NAME, "unchanged", source=config_source))
     else:
         actions.append(Action(CONFIG_NAME, "create", _render(config_source, det), config_source))
+
+    # An empty frame for the project owner to fill in. An existing file is theirs.
+    if (root / THREAT_MODEL).exists():
+        actions.append(Action(THREAT_MODEL, "unchanged", source=THREAT_MODEL_SOURCE))
+    else:
+        frame = (data_root() / THREAT_MODEL_SOURCE).read_bytes()
+        actions.append(Action(THREAT_MODEL, "create", frame, THREAT_MODEL_SOURCE))
 
     if not hosts:
         actions.append(Action("skills", "skip", reason="설치된 호스트 CLI 없음: --host 로 지정"))
