@@ -1,5 +1,12 @@
 # Changelog
 
+## 0.6.0
+
+- `gatejigi run`: CLI 호스트 없이 모델 API 로 작업 실행. 제공자는 Claude API (`anthropic`), 선택 설치 `gatejigi[api]`
+- 도구 호출마다 guard 규칙 적용: 비밀 파일·프로젝트 밖 경로 거부, 기준 파일 수정은 터미널에서 확인, push·PR·배포는 gate 통과 후 확인
+- 실행 기록 `.gatejigi/runs/`: 모델, 턴 수, 토큰 사용량, 도구 호출 수
+- guard 의 비밀 파일 목록에 `.config/anthropic/` 추가
+
 ## 0.5.0
 
 - 스킬 점검 `gatejigi skill vet <경로>`: 스킬·hook·subagent 파일에서 내려받아 실행, 인코딩을 풀어 실행, 비밀 값 외부 전송, 앞선 지시 무시·사용자에게 숨기라는 문장(한국어 포함), 보이지 않는 문자를 `high` 로, 네트워크 호출·설치·셸 실행·비밀 접근·범위 없는 도구 허용 등을 `review` 로 보고. `high` 가 있으면 종료 코드 1
