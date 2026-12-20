@@ -67,7 +67,8 @@ def test_match_path(pattern, path, expected):
 def test_passes_when_all_required_checks_passed(repo):
     (repo / "src/app.py").write_text("x = 2\n")
     result = judge(repo)
-    assert result.passed and result.acks == () and result.warnings == ()
+    assert result.passed and result.warnings == ()
+    assert result.acks == ("테스트 변경 없는 로직 변경: 2줄",)
 
 
 def test_no_evidence_for_current_tree_fails(repo):

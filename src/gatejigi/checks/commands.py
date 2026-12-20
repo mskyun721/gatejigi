@@ -18,6 +18,7 @@ from gatejigi.core.config import (
 from gatejigi.core.evidence import Evidence, append_run
 from gatejigi.core.gate import GateResult, evaluate
 from gatejigi.core.git import STATE_DIR, current_branch, require_top_level
+from gatejigi.core.notes import location
 from gatejigi.core.paths import safe_dest
 from gatejigi.core.workdoc import work_key
 
@@ -57,6 +58,20 @@ def render_gate(result: GateResult) -> str:
     return "\n".join(lines)
 
 
+KINDS = ("failure", "incomplete", "ack", "warning")
+
+
+def gate_items(result: GateResult) -> list[dict]:
+    """Every gate item with its kind and, when it points at one, its file and line."""
+    items = []
+    groups = (result.failures, result.incomplete, result.acks, result.warnings)
+    for kind, group in zip(KINDS, groups, strict=True):
+        for message in group:
+            file, line = location(message)
+            items.append({"kind": kind, "message": str(message), "file": file, "line": line})
+    return items
+
+
 def gate_json(result: GateResult) -> str:
     data = {
         "verdict": result.verdict,
@@ -65,6 +80,7 @@ def gate_json(result: GateResult) -> str:
         "incomplete": result.incomplete,
         "acks": result.acks,
         "warnings": result.warnings,
+        "items": gate_items(result),
     }
     return json.dumps(data, ensure_ascii=False, indent=2)
 
@@ -95,10 +111,28 @@ def render_summary(result: GateResult, evidence: Evidence) -> str:
     return "\n".join(lines) + "\n"
 
 
-def _annotation(message: str) -> str:
-    """A workflow command that shows one failure on the pull request page."""
-    escaped = message.replace("%", "%25").replace("\r", "%0D").replace("\n", "%0A")
-    return f"::error title=gatejigi gate::{escaped}"
+ANNOTATION_LEVELS = {"failure": "error", "incomplete": "error", "ack": "warning"}
+
+
+def _annotation(item: dict) -> str | None:
+    """A workflow command that shows one item on the pull request, at its line when it has one."""
+    level = ANNOTATION_LEVELS.get(item["kind"])
+    if level is None or (level == "warning" and not item["file"]):
+        return None  # a warning with no place to show adds nothing to the summary table
+
+    def data(text: str) -> str:
+        return text.replace("%", "%25").replace("\r", "%0D").replace("\n", "%0A")
+
+    def prop(text: str) -> str:
+        return data(text).replace(":", "%3A").replace(",", "%2C")
+
+    props = []
+    if item["file"]:
+        props.append(f"file={prop(item['file'])}")
+        if item["line"]:
+            props.append(f"line={item['line']}")
+    props.append("title=gatejigi gate")
+    return f"::{level} {','.join(props)}::{data(item['message'])}"
 
 
 def _verify(
@@ -162,8 +196,10 @@ def _ci(root: Path) -> int:
     result = evaluate(root, criteria, branch=branch, ci=True)
     print(render_gate(result))
     if os.environ.get("GITHUB_ACTIONS") == "true":
-        for failure in result.failures:
-            print(_annotation(failure))
+        for item in gate_items(result):
+            command = _annotation(item)
+            if command:
+                print(command)
     summary = os.environ.get("GITHUB_STEP_SUMMARY", "")
     if summary:
         with open(summary, "a", encoding="utf-8") as handle:

@@ -59,8 +59,8 @@ gatejigi gate     # 증거로 통과 여부를 판정
 | 미완 | 실패 항목은 없지만 실행하지 못한 필수 검사가 있어 판정할 수 없음 | 2 |
 
 - push 전 hook 은 실패일 때만 막는다. 미완은 사유를 출력하고 통과시킨다.
-- `gatejigi gate --format json` 은 판정, 종료 코드, 실패·판정하지 못함·사람 확인·경고 항목을 JSON 으로 출력한다.
-- CI 단계(`gatejigi hook ci`)는 판정과 검사별 상태 표를 작업 요약에 남기고, 실패 항목을 workflow 주석으로 출력한다.
+- `gatejigi gate --format json` 은 판정, 종료 코드, 실패·판정하지 못함·사람 확인·경고 항목을 JSON 으로 출력한다. `items` 는 같은 항목을 종류(`failure`, `incomplete`, `ack`, `warning`), 문장, 파일, 줄로 담는다. 위치가 없는 항목의 파일과 줄은 `null` 이다.
+- CI 단계(`gatejigi hook ci`)는 판정과 검사별 상태 표를 작업 요약에 남긴다. 실패와 판정하지 못한 항목은 오류 주석으로, 파일이 있는 사람 확인 항목은 그 줄의 경고 주석으로 출력한다.
 
 ### 회귀 증명
 
@@ -94,17 +94,19 @@ build_argv = ["<빌드만 하는 명령>"]      # 선택
 | 건너뛰기 표시 추가 | 테스트 파일 |
 | 단언 수 감소 | 테스트 파일 단위 |
 | 억제 주석 추가 | 모든 변경 파일 |
+| 조용한 실패 표현 추가 (빈 `catch`, `except: pass`, 오류를 기본값으로 대체) | 테스트·문서가 아닌 변경 파일 |
+| 테스트 변경 없는 로직 변경 | 변경 전체. `chore` 작업은 제외 |
 | 검사 삭제, timeout 축소, 재시도 증가, 격리 목록 추가, `[tests]` 변경 | `gatejigi.toml` |
 | lint·구조 규칙·테스트 실행 설정 파일 변경 | 프로필의 `[criteria]` 목록 |
 
-- 테스트 파일 경로와 함수·단언·건너뛰기·억제 표현은 프로필(`templates/profiles/<이름>/profile.toml` 의 `[tests]`)이 정규식으로 정한다. `gatejigi.toml` 의 `[tests]` 에 같은 키(`paths`, `function`, `assertion`, `skip`, `suppress`)를 적으면 그 값이 쓰인다.
+- 테스트 파일 경로와 함수·단언·건너뛰기·억제 표현은 프로필(`templates/profiles/<이름>/profile.toml` 의 `[tests]`)이 정규식으로 정한다. `gatejigi.toml` 의 `[tests]` 에 같은 키(`paths`, `function`, `assertion`, `skip`, `suppress`, `swallow`)를 적으면 그 값이 쓰인다.
 - 정규식으로 세므로 주석이나 문자열 안의 표현도 함께 센다.
 - 빌드 파일(`pyproject.toml`, `build.gradle.kts` 등)에 적은 테스트 제외 설정은 감지하지 않는다.
 - base 와 공통 조상이 없으면 비교할 수 없으므로 로컬에서는 "사람 확인 필요", CI 에서는 실패다.
 
 ### 보안 통제 제거 감지
 
-`gate` 는 테스트가 아닌 변경 파일에서 다음을 찾으면 "사람 확인 필요" 로 출력한다.
+`gate` 는 테스트와 문서(`.md`, `docs/`)가 아닌 변경 파일에서 다음을 찾으면 "사람 확인 필요" 로 출력한다. 스킬 경로의 문서는 대상에 포함한다.
 
 | 신호 | 예 |
 |---|---|
@@ -285,7 +287,7 @@ CLI 호스트 없이 모델 API 로 작업을 실행한다. 같은 guard 규칙�
 
 ```bash
 uv tool install "gatejigi[api] @ git+https://github.com/mskyun721/gatejigi"
-ant auth login            # 또는 ANTHROPIC_API_KEY 설정
+ant auth login            # 또는 ANTHROPIC_API_KEY 설정 (.env.example 참고)
 cd <대상 프로젝트>
 gatejigi run "주문 조회 API 에 기간 필터를 추가"
 ```

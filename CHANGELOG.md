@@ -1,5 +1,14 @@
 # Changelog
 
+## 0.7.0
+
+- 조용한 실패 감지: 테스트가 아닌 변경 파일에서 예외를 받아 버리는 표현(빈 `catch`, `except: pass`, `.getOrNull()` 등)이 늘면 "사람 확인 필요". 표현은 프로필 `[tests]` 의 `swallow`
+- 테스트 변경 없는 로직 변경: 로직 변경이 있고 테스트 경로 변경이 없으면 "사람 확인 필요" (`chore` 제외)
+- `kotlin-gradle` 프로필: 이름만 쓰는 테스트(`"이름" { }`)를 테스트 함수로, 속성 검사 호출(`checkAll`, `forAll`, `forNone`)을 단언으로 셈
+- gate 항목 구조화: `gatejigi gate --format json` 의 `items` 에 종류·문장·파일·줄. CI 는 파일이 있는 "사람 확인 필요" 항목을 해당 줄의 workflow 경고 주석으로 출력
+- 보안 통제 제거 감지 대상에서 문서(`.md`, `docs/`) 제외. 스킬 경로의 문서는 유지
+- `.env.example` 추가, `.env` 를 git 무시 목록에 추가
+
 ## 0.6.0
 
 - `gatejigi run`: CLI 호스트 없이 모델 API 로 작업 실행. 제공자는 Claude API (`anthropic`), 선택 설치 `gatejigi[api]`

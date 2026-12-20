@@ -20,7 +20,7 @@ SECURITY_CHECKS = ("secrets",)
 BUILTIN_CHECKS = ("conflicts", "skills")
 REGRESSION = "regression"  # required only for fix work, run on request
 FALLBACK_PROFILE = "generic"
-PATTERN_KEYS = ("function", "assertion", "skip", "suppress")
+PATTERN_KEYS = ("function", "assertion", "skip", "suppress", "swallow")
 _CHECK_NAME = re.compile(r"[A-Za-z0-9][A-Za-z0-9_-]*")
 
 
@@ -57,6 +57,7 @@ class Patterns:
     assertion: re.Pattern[str]
     skip: re.Pattern[str]
     suppress: re.Pattern[str]
+    swallow: re.Pattern[str]  # an error taken and dropped, outside tests
 
 
 @dataclass(frozen=True)

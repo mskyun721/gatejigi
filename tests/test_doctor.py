@@ -50,7 +50,7 @@ def test_broken_toml_is_reported_not_raised(project):
 def test_version_mismatch_and_drift_are_warnings(project):
     setup(project)
     p = project / "gatejigi.toml"
-    p.write_text(p.read_text().replace("0.6.0", "9.9.9"))
+    p.write_text(p.read_text().replace("0.7.0", "9.9.9"))
     (project / ".claude/skills/work/SKILL.md").write_text("edited")
     f = by_check(run_doctor(project, which=every))
     assert f["version"].level == "warn"

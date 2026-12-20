@@ -28,6 +28,7 @@ from gatejigi.core.paths import match_path, matching
 from gatejigi.core.weakening import (
     find_config_weakening,
     find_security_weakening,
+    find_silent_failures,
     find_test_weakening,
 )
 from gatejigi.core.workdoc import WorkDoc, parse_workdoc, work_key, workdoc_path
@@ -266,14 +267,28 @@ def evaluate(
         count for path, count in lines.items() if _is_logic(path) and path not in managed
     )
     risky = matching(criteria.config.risk_paths, paths)
+    tests = set(matching(criteria.config.patterns.paths, paths))
+    untested = sum(
+        count
+        for path, count in lines.items()
+        if _is_logic(path) and path not in managed and path not in tests
+    )
 
     for path in matching(criteria.config.criteria_paths, paths):
         acks.append(f"판정 기준·CI 파일 변경: {path}")
     if since:
         acks += find_test_weakening(root, since, tree, paths, criteria.config.patterns)
+        # Prose is not code: a pattern quoted in a document is not a control. Skills are prose
+        # that an agent runs, so they stay in.
+        code = [
+            path
+            for path in paths
+            if _is_logic(path) or any(match_path(g, path) for g in criteria.config.vet_paths)
+        ]
         acks += find_security_weakening(
-            root, since, tree, paths, criteria.config.patterns, criteria.config.security
+            root, since, tree, code, criteria.config.patterns, criteria.config.security
         )
+        acks += find_silent_failures(root, since, tree, code, criteria.config.patterns)
         dep_failures, dep_acks = find_dependency_issues(
             root, since, tree, paths, criteria.config.dependencies
         )
@@ -285,6 +300,8 @@ def evaluate(
             acks += find_config_weakening(criteria.config, current[0])
 
     key = work_key(branch)
+    if since and untested and not tests and not (key and key[0] == "chore"):
+        acks.append(f"테스트 변경 없는 로직 변경: {untested}줄")
     doc, doc_failures = _read_workdoc(root, key)
     failures += doc_failures
     if doc is None and not doc_failures:

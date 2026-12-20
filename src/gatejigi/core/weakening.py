@@ -5,6 +5,7 @@ from pathlib import Path
 
 from gatejigi.core.config import REGRESSION, Config, Patterns, SecurityPatterns
 from gatejigi.core.git import read_blob, read_text
+from gatejigi.core.notes import Note, first_new_match
 from gatejigi.core.paths import matching
 
 MAX_SHOWN = 5
@@ -48,34 +49,37 @@ def find_test_weakening(
         if new is None and read_blob(root, tree, path) is not None:
             # Too large or binary now: its tests cannot be counted, which hides any weakening.
             if old and _names(patterns.function, old):
-                acks.append(f"테스트 파일을 읽을 수 없게 됨 (크기 또는 형식): {path}")
+                acks.append(Note(f"테스트 파일을 읽을 수 없게 됨 (크기 또는 형식): {path}", path))
             continue
         if old is None:
             if _count(patterns.skip, new):
-                acks.append(f"건너뛰기 표시가 있는 테스트 추가: {path}")
+                line = first_new_match(patterns.skip, None, new)
+                acks.append(Note(f"건너뛰기 표시가 있는 테스트 추가: {path}", path, line))
             moved_in += _count(patterns.assertion, new)
             continue
         gone = sorted(_names(patterns.function, old) - kept)
         if new is None:
             if gone or not _names(patterns.function, old):
-                acks.append(f"테스트 파일 삭제: {path}")
+                acks.append(Note(f"테스트 파일 삭제: {path}", path))
             else:
                 moved_out += _count(patterns.assertion, old)
             continue
         if gone:
-            acks.append(f"테스트 함수 삭제: {path} ({_shown(gone)})")
+            acks.append(Note(f"테스트 함수 삭제: {path} ({_shown(gone)})", path))
         if _count(patterns.skip, new) > _count(patterns.skip, old):
-            acks.append(f"건너뛰기 표시 추가: {path}")
+            line = first_new_match(patterns.skip, old, new)
+            acks.append(Note(f"건너뛰기 표시 추가: {path}", path, line))
         had, has = _count(patterns.assertion, old), _count(patterns.assertion, new)
         if has < had:
-            acks.append(f"단언 감소: {path} ({had} → {has})")
+            acks.append(Note(f"단언 감소: {path} ({had} → {has})", path))
 
     if moved_in < moved_out:
         acks.append(f"단언 감소: 옮겨진 테스트 ({moved_out} → {moved_in})")
 
     for path in paths:
         if _count(patterns.suppress, after[path]) > _count(patterns.suppress, before[path]):
-            acks.append(f"억제 주석 추가: {path}")
+            line = first_new_match(patterns.suppress, before[path], after[path])
+            acks.append(Note(f"억제 주석 추가: {path}", path, line))
     return acks
 
 
@@ -95,9 +99,25 @@ def find_security_weakening(
         had, has = _count(security.controls, old), _count(security.controls, new)
         if has < had:
             what = "파일 삭제" if new is None else f"{had} → {has}"
-            acks.append(f"보안 통제 표현 감소: {path} ({what})")
+            acks.append(Note(f"보안 통제 표현 감소: {path} ({what})", path))
         if _count(security.disables, new) > _count(security.disables, old):
-            acks.append(f"보안 해제 표현 추가: {path}")
+            line = first_new_match(security.disables, old, new)
+            acks.append(Note(f"보안 해제 표현 추가: {path}", path, line))
+    return acks
+
+
+def find_silent_failures(
+    root: Path, since: str, tree: str, paths: list[str], tests: Patterns
+) -> list[str]:
+    """More places that take an error and carry on, in code that is not a test."""
+    acks: list[str] = []
+    skipped = set(matching(tests.paths, paths))
+    for path in sorted(set(paths) - skipped):
+        old, new = read_text(root, since, path), read_text(root, tree, path)
+        had, has = _count(tests.swallow, old), _count(tests.swallow, new)
+        if has > had:
+            line = first_new_match(tests.swallow, old, new)
+            acks.append(Note(f"조용한 실패 표현 추가: {path} ({had} → {has})", path, line))
     return acks
 
 

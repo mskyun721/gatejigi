@@ -24,6 +24,8 @@ function = '''(?m)^[ \t]*(?:async[ \t]+)?(?:def|fun|func|function)[ \t]+(?P<name
 assertion = '''\bassert\w*\b|\bexpect\w*[ \t]*\(|\.should\w*\b|\bshould\w*[ \t]*[({]|\bverify[ \t]*[({]|\brequire\.\w+\('''
 skip = '''@Disabled\b|@Ignore\b|@(?:\w+\.)*mark\.(?:skip|xfail)|\bpytestmark[ \t]*=|\bpytest\.skip\(|@unittest\.skip|\.skipTest\(|\b(?:it|test|describe)\.(?:skip|only|todo)\(|\b[xf](?:it|describe|test)\(|\bt\.Skip\w*\(|#\[ignore'''
 suppress = '''@Suppress\w*\(|#[ \t]*noqa\b|#[ \t]*type:[ \t]*ignore|//[ \t]*nolint|eslint-disable|@ts-ignore|@ts-expect-error|#\[allow\(|NOSONAR|pragma: no cover'''
+# 예외를 받아 버리는 표현. 테스트가 아닌 변경 파일에서 늘면 사람 확인 항목.
+swallow = '''(?m)\bexcept\b[^\n:]*:[ \t]*(?:#[^\n]*)?\n?[ \t]*(?:pass|\.\.\.|continue)[ \t]*(?:#[^\n]*)?$|\bsuppress\([ \t]*(?:Base)?Exception\b|\bcatch[ \t]*(?:\([^)\n]*\))?[ \t]*\{\s*\}|\b_[ \t]*=[ \t]*err\b|\|\|[ \t]*true\b'''
 
 # 바뀌면 사람 확인이 필요한 규칙 설정 파일 (templates/defaults/checks.toml 의 목록에 더해짐).
 [criteria]

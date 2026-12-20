@@ -4,6 +4,7 @@ from pathlib import Path
 
 from gatejigi.core.config import Dependencies
 from gatejigi.core.git import added_lines, file_modes
+from gatejigi.core.notes import Note
 from gatejigi.core.paths import match_path, matching
 
 MAX_SHOWN = 5
@@ -23,7 +24,9 @@ def find_dependency_issues(
         for line in added_lines(root, since, tree, path):
             if deps.floating.search(line):
                 excerpt = " ".join(line.split())[:MAX_EXCERPT]
-                failures.append(f"범위 지정 버전: {path} ({excerpt}) — 정확한 버전으로 고정")
+                failures.append(
+                    Note(f"범위 지정 버전: {path} ({excerpt}) — 정확한 버전으로 고정", path)
+                )
     if not any(match_path(pattern, p) for p in present for pattern in deps.locks):
         failures.append(
             "의존성 잠금 파일 없음: 의존성 파일을 바꾸려면 잠금 파일을 함께 커밋 "
