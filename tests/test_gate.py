@@ -354,3 +354,13 @@ def test_pushing_requires_the_worktree_to_match_head(repo):
     commit(repo)
     clean = _evaluate(repo, load_criteria(repo), branch=None, ci=False, pushing=True)
     assert clean.passed, clean.failures
+
+
+def test_plan_section_of_the_work_document_is_checked(repo):
+    run(repo, "checkout", "-q", "-b", "feat/lock")
+    workdoc(repo, "feat", "lock")
+    path = repo / "docs/work/feat/lock/WORK.md"
+    path.write_text(path.read_text() + "## 기획\n\n- R1: 잠금 [확인 필요: 몇 회?]\n")
+    result = judge(repo, branch="feat/lock")
+    assert "R1: 시나리오 없음 (조건 → 기대 결과를 1개 이상)" in result.failures
+    assert "R1: 확인 필요 표기가 남음" in result.acks
