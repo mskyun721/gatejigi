@@ -8,8 +8,16 @@ from gatejigi import __version__
 from gatejigi.checks.conflicts import find_conflict_markers
 from gatejigi.checks.regression import run_regression
 from gatejigi.checks.runner import run_command
+from gatejigi.checks.scan import judge_scan
 from gatejigi.checks.skills import SKILLS, run_skills
-from gatejigi.core.config import BUILTIN_CHECKS, REGRESSION, CheckDef, Criteria
+from gatejigi.core.baseline import Baseline, load_baseline
+from gatejigi.core.config import (
+    BUILTIN_CHECKS,
+    REGRESSION,
+    SARIF_PLACEHOLDER,
+    CheckDef,
+    Criteria,
+)
 from gatejigi.core.evidence import CheckResult, Evidence, read_evidence, write_evidence
 from gatejigi.core.git import STATE_DIR, changed_paths, export_tree, merge_base, tree_hash
 from gatejigi.core.paths import safe_dest
@@ -35,22 +43,38 @@ def _run_conflicts(root: Path, criteria: Criteria, tree: str) -> CheckResult:
     )
 
 
-def _run_once(root: Path, check: CheckDef, log_path: Path) -> CheckResult:
-    if TREE_PLACEHOLDER not in check.argv:
+def _run_once(root: Path, check: CheckDef, log_path: Path, baseline: Baseline) -> CheckResult:
+    snapshot = TREE_PLACEHOLDER in check.argv
+    if not snapshot and not check.sarif:
         return run_command(root, check, log_path)
-    # The scanner sees exactly the content the evidence is keyed on, without ignored files.
     with tempfile.TemporaryDirectory() as tmp:
-        export_tree(root, Path(tmp))
-        argv = tuple(tmp if arg == TREE_PLACEHOLDER else arg for arg in check.argv)
-        return run_command(root, check, log_path, argv=argv)
+        # The scanner sees exactly the content the evidence is keyed on, without ignored files.
+        # Its result goes beside that snapshot, not into it.
+        tree_dir, sarif_path = Path(tmp) / "tree", Path(tmp) / "out" / "result.sarif"
+        sarif_path.parent.mkdir()
+        if snapshot:
+            tree_dir.mkdir()
+            export_tree(root, tree_dir)
+        argv = tuple(
+            str(tree_dir)
+            if arg == TREE_PLACEHOLDER
+            else arg.replace(SARIF_PLACEHOLDER, str(sarif_path))
+            for arg in check.argv
+        )
+        result = run_command(root, check, log_path, argv=argv)
+        if not check.sarif:
+            return result
+        return judge_scan(
+            root, check, result, sarif_path, tree_dir if snapshot else None, baseline, log_path
+        )
 
 
-def _run_external(root: Path, check: CheckDef, log_path: Path) -> CheckResult:
-    first = _run_once(root, check, log_path)
-    if first.status != "failed":
-        return first
+def _run_external(root: Path, check: CheckDef, log_path: Path, baseline: Baseline) -> CheckResult:
+    first = _run_once(root, check, log_path, baseline)
+    if first.status != "failed" or check.sarif:
+        return first  # a scanner's findings do not go away on a second run
     for attempt in range(1, check.retries + 1):
-        again = _run_once(root, check, log_path)
+        again = _run_once(root, check, log_path, baseline)
         if again.status == "passed":
             # Passing on a retry is not passing: the gate decides what a flaky check is worth.
             duration_ms = first.duration_ms + again.duration_ms
@@ -78,6 +102,7 @@ def run_verify(
     if prove and REGRESSION not in criteria.config.checks:
         raise GatejigiError(f"회귀 증명 명령이 없음: gatejigi.toml 의 [checks.{REGRESSION}]")
 
+    baseline = load_baseline(root, criteria.base_rev)
     wanted = {*only, *((REGRESSION,) if prove else ())}
     selected = [name for name in known if (not only and name != REGRESSION) or name in wanted]
     for name in selected:
@@ -93,7 +118,7 @@ def run_verify(
         else:
             check = criteria.config.checks[name]
             log_path = safe_dest(root, f"{STATE_DIR}/logs/{tree[:12]}/{name}.log")
-            results[name] = _run_external(root, check, log_path)
+            results[name] = _run_external(root, check, log_path, baseline)
 
     if tree_hash(root) != tree:
         raise GatejigiError("검사가 작업 트리를 바꿈: 변경을 확인한 뒤 다시 실행")

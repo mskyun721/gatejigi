@@ -224,6 +224,39 @@ gatejigi skill check                        # 기록과 실제 파일 대조
 - `risk: high` 작업은 `THREAT-MODEL.md` 가 없거나 빈 틀 그대로이면 gate 실패다. base 의 파일로 판정하고, base 에 없거나 빈 틀이면 현재 파일로 판정한 뒤 "첫 도입" 으로 알린다.
 - `risk: high` 작업의 `WORK.md` 에는 `## 위협 모델` 절에 오용 사례를 목록 항목으로 3개 이상 적는다. 사례마다 막는 검사 또는 테스트를 적는다.
 
+### 스캐너 연결
+
+정적 분석, 의존성 취약점, 설정 점검 도구는 SARIF 2.1.0 결과로 연결한다. `argv` 에 `{sarif}` 를 넣으면 그 자리가 결과 파일 경로로 바뀌고, 그 검사는 스캐너로 취급된다.
+
+```toml
+[checks.sast]
+argv = ["semgrep", "scan", "--config", "auto", "--sarif", "--output", "{sarif}", "{tree}"]
+timeout_sec = 600
+fail_on = "high"   # 차단하는 심각도 하한: low, medium, high, critical (기본 high)
+```
+
+- 판정은 종료 코드가 아니라 결과 파일의 지적으로 한다. 기준선에 없는 지적 중 `fail_on` 이상이 있으면 실패다.
+- 심각도는 `security-severity` 점수(9 이상 `critical`, 7 이상 `high`, 4 이상 `medium`)를 먼저 쓰고, 없으면 `level`(`error` = `high`, `warning` = `medium`, `note` = `low`)을 쓴다.
+- 결과 파일이 없거나 SARIF 2.1.0 으로 읽을 수 없거나 스캐너가 실행 실패를 보고하면 `blocked` 다. 스캐너가 설치되지 않은 경우도 같다. 로컬 판정은 "미완"이고 CI 에서는 실패다.
+- 도구가 자체 억제 표시(`suppressions`)를 붙인 지적은 세지 않고 건수만 남긴다.
+- 지적마다 규칙, 파일, 해당 줄 내용으로 지문을 만든다. 위쪽 줄이 늘거나 줄어도 지문은 같다. 줄이 없는 지적은 문장으로 계산한다.
+- 증거에는 기준선에 없는 지적의 규칙, 파일, 줄, 심각도, 지문만 남는다. 지적 문장은 남기지 않는다.
+- `gate` 는 새 지적을 파일과 줄이 있는 항목으로 출력하고, CI 는 해당 줄에 주석을 단다.
+- SARIF 를 내지 않는 도구는 이 방식으로 연결할 수 없다. 종료 코드로 판정하는 일반 검사로 정의한다.
+
+기존 지적은 기준선 파일 `gatejigi.baseline.json` 에 둔다.
+
+```bash
+gatejigi verify --write-baseline   # 스캐너가 지금 찾은 지적을 기준선에 기록
+```
+
+- 기준선은 base 에서 읽는다. base 의 기준선에 있는 지적은 차단하지 않는다.
+- 같은 변경에서 기준선에 더한 지적은 차단하지 않되 "사람 확인 필요" 로 나온다. 기준선 파일 변경도 같다.
+- base 에 기준선이 없으면 현재 파일로 판정하고 "첫 도입" 으로 알린다.
+- 항목에 `reason` 과 `expires`(날짜)를 적을 수 있다. `expires` 가 지난 항목은 기준선에서 빠진다.
+- 기준선을 쓴 뒤에는 파일이 바뀌었으므로 `gatejigi verify` 를 다시 실행한다.
+- `fail_on` 을 올리거나 `{sarif}` 를 빼는 변경은 "사람 확인 필요" 다.
+
 ### 비밀 스캐너
 
 비밀 스캔은 [gitleaks](https://github.com/gitleaks/gitleaks) 를 쓴다. 로컬에는 직접 설치한다(macOS: `brew install gitleaks`). CI workflow 는 고정된 버전을 체크섬 확인 후 설치한다.

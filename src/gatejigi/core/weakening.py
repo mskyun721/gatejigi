@@ -3,7 +3,14 @@
 import re
 from pathlib import Path
 
-from gatejigi.core.config import REGRESSION, Config, Patterns, SecurityPatterns
+from gatejigi.core.config import (
+    REGRESSION,
+    SECURITY_CHECKS,
+    SEVERITIES,
+    Config,
+    Patterns,
+    SecurityPatterns,
+)
 from gatejigi.core.git import read_blob, read_text
 from gatejigi.core.notes import Note, first_new_match
 from gatejigi.core.paths import matching
@@ -127,13 +134,17 @@ def find_config_weakening(judged: Config, current: Config) -> list[str]:
     for name, check in judged.checks.items():
         proposed = current.checks.get(name)
         if proposed is None:
-            if not check.security:
+            if name not in SECURITY_CHECKS:  # those exist whether or not they are written
                 acks.append(f"검사 삭제: {name}")
             continue
         if proposed.timeout_sec < check.timeout_sec:
             acks.append(f"timeout 축소: {name} ({check.timeout_sec} → {proposed.timeout_sec}초)")
         if proposed.retries > check.retries:
             acks.append(f"재시도 증가: {name} ({check.retries} → {proposed.retries})")
+        if check.sarif and not proposed.sarif:
+            acks.append(f"스캐너 결과 판정 삭제: {name}")
+        elif check.sarif and SEVERITIES.index(proposed.fail_on) > SEVERITIES.index(check.fail_on):
+            acks.append(f"차단 기준 완화: {name} ({check.fail_on} → {proposed.fail_on})")
         if name == REGRESSION and check.build_argv and not proposed.build_argv:
             acks.append(f"빌드 확인 삭제: {name}")
     known = {(q.check, q.reason, q.date) for q in judged.quarantine}

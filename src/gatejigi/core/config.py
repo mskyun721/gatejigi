@@ -20,6 +20,9 @@ SECURITY_CHECKS = ("secrets",)
 BUILTIN_CHECKS = ("conflicts", "skills")
 REGRESSION = "regression"  # required only for fix work, run on request
 FALLBACK_PROFILE = "generic"
+SARIF_PLACEHOLDER = "{sarif}"  # in argv: where the scanner must write its SARIF result
+SEVERITIES = ("low", "medium", "high", "critical")
+DEFAULT_FAIL_ON = "high"
 PATTERN_KEYS = ("function", "assertion", "skip", "suppress", "swallow")
 _CHECK_NAME = re.compile(r"[A-Za-z0-9][A-Za-z0-9_-]*")
 
@@ -32,12 +35,20 @@ class CheckDef:
     security: bool = False
     retries: int = 0  # a failure that passes on a retry is recorded as flaky
     build_argv: tuple[str, ...] = ()  # regression only: must succeed on base before the tests run
+    fail_on: str = DEFAULT_FAIL_ON  # scanner only: new findings at or above this severity fail
+
+    @property
+    def sarif(self) -> bool:
+        """A scanner: its verdict comes from the SARIF file it writes, not from its exit code."""
+        return any(SARIF_PLACEHOLDER in arg for arg in self.argv)
 
     @property
     def command_hash(self) -> str:
         parts: list[object] = [list(self.argv), self.timeout_sec]
         if self.retries or self.build_argv:
             parts.append({"retries": self.retries, "build_argv": list(self.build_argv)})
+        if self.sarif:
+            parts.append({"fail_on": self.fail_on})
         payload = json.dumps(parts, ensure_ascii=False)
         return hashlib.sha256(payload.encode("utf-8")).hexdigest()
 
@@ -45,6 +56,12 @@ class CheckDef:
 def regression_hash(check: CheckDef, since: str | None) -> str:
     """A regression proof holds for one base only, so the base is part of what is hashed."""
     payload = f"{check.command_hash}:{since or ''}"
+    return hashlib.sha256(payload.encode("utf-8")).hexdigest()
+
+
+def scan_hash(check: CheckDef, baseline_digest: str) -> str:
+    """A scanner result holds for one baseline only, so the baseline is part of what is hashed."""
+    payload = f"{check.command_hash}:{baseline_digest}"
     return hashlib.sha256(payload.encode("utf-8")).hexdigest()
 
 
@@ -368,11 +385,28 @@ def parse_config(text: str) -> Config:
         fallback = defaults.get(name, {})
         argv_value = body.get("argv", fallback.get("argv"))
         timeout_value = body.get("timeout_sec", fallback.get("timeout_sec", DEFAULT_TIMEOUT_SEC))
+        argv = _argv(argv_value, f"checks.{name}.argv")
+        scanner = any(SARIF_PLACEHOLDER in arg for arg in argv)
+        fail_on = body.get("fail_on", DEFAULT_FAIL_ON)
+        if fail_on not in SEVERITIES:
+            raise GatejigiError(
+                f"{CONFIG_NAME} 의 checks.{name}.fail_on 은 {', '.join(SEVERITIES)} 중 하나"
+            )
+        if "fail_on" in body and not scanner:
+            raise GatejigiError(
+                f"{CONFIG_NAME} 의 fail_on 은 argv 에 {SARIF_PLACEHOLDER} 가 있는 검사에만 가능"
+            )
+        if scanner and name in (REGRESSION, *SECURITY_CHECKS):
+            raise GatejigiError(
+                f"{CONFIG_NAME} 의 [checks.{name}] 에는 {SARIF_PLACEHOLDER} 를 쓸 수 없음"
+            )
         checks[name] = CheckDef(
             id=name,
-            argv=_argv(argv_value, f"checks.{name}.argv"),
+            argv=argv,
             timeout_sec=_timeout(timeout_value, f"checks.{name}.timeout_sec"),
-            security=name in SECURITY_CHECKS,
+            # A scanner that is not installed leaves the verdict open, like the secret scan.
+            security=name in SECURITY_CHECKS or scanner,
+            fail_on=fail_on,
             retries=_retries(body.get("retries", 0), f"checks.{name}.retries"),
             build_argv=(
                 _argv(body["build_argv"], f"checks.{name}.build_argv")

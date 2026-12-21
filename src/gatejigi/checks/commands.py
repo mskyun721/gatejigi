@@ -7,6 +7,7 @@ from pathlib import Path
 
 from gatejigi.checks.runner import run_command
 from gatejigi.checks.verify import run_verify
+from gatejigi.core.baseline import BASELINE_NAME, write_baseline
 from gatejigi.core.config import (
     REGRESSION,
     CheckDef,
@@ -150,11 +151,36 @@ def _verify(
     return (1 if failing else 0), evidence
 
 
+def _write_baseline(root: Path, evidence: Evidence, only: list[str]) -> int:
+    """Record what the scanners found now as the baseline. It takes effect once it is on base."""
+    found: dict[str, list[dict]] = {}
+    for name, result in evidence.results.items():
+        if (only and name not in only) or "findings" not in result.summary:
+            continue
+        if result.summary["findings"] != len(result.findings):
+            print(f"{name}: 이번 실행의 결과가 아님. --only {name} 로 다시 실행", file=sys.stderr)
+            return 1
+        found[name] = [
+            {"fingerprint": f.fingerprint, "rule": f.rule, "path": f.path} for f in result.findings
+        ]
+    if not found:
+        print(
+            "기준선에 넣을 스캐너 결과 없음: argv 에 {sarif} 가 있는 검사가 필요", file=sys.stderr
+        )
+        return 1
+    count = write_baseline(root, found)
+    print(f"{BASELINE_NAME} 기록: {', '.join(found)} {count}건. 파일이 바뀌었으니 verify 재실행")
+    return 0
+
+
 def cmd_verify(args: argparse.Namespace) -> int:
     root = Path(args.root)
     require_top_level(root)
     criteria = load_criteria(root, args.base)
-    return _verify(root, criteria, args.only, current_branch(root), args.prove_regression)[0]
+    code, evidence = _verify(root, criteria, args.only, current_branch(root), args.prove_regression)
+    if args.write_baseline:
+        return _write_baseline(root, evidence, args.only)
+    return code
 
 
 def cmd_gate(args: argparse.Namespace) -> int:
