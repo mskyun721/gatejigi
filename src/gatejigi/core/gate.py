@@ -28,6 +28,7 @@ from gatejigi.core.git import (
 )
 from gatejigi.core.notes import Note
 from gatejigi.core.paths import match_path, matching
+from gatejigi.core.plan import check_plan
 from gatejigi.core.weakening import (
     find_config_weakening,
     find_security_weakening,
@@ -346,6 +347,12 @@ def evaluate(
                 failures.append(f"chore 에 맞지 않는 변경: {reason}")
             else:
                 failures.append(f"WORK.md 없음 ({reason}): {workdoc_path(key)}")
+    if doc is not None and key is not None:
+        text = (root / workdoc_path(key)).read_text(encoding="utf-8")
+        plan_failures, plan_acks, plan_warnings = check_plan(root, text, workdoc_path(key))
+        failures += plan_failures
+        acks += plan_acks
+        warnings += plan_warnings
     if risky and (doc is None or doc.risk != "high"):
         shown = ", ".join(risky[:5])
         failures.append(f"위험 경로 변경인데 risk: high 가 아님: {shown}")

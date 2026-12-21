@@ -13,7 +13,7 @@ def by_dest(actions):
 def test_fresh_git_project_plan(project):
     acts = by_dest(build_plan(detect(project, which=none), hosts=["claude", "codex"]))
     assert acts["gatejigi.toml"].status == "create" and not acts["gatejigi.toml"].managed
-    assert b'version = "0.9.0"' in acts["gatejigi.toml"].content
+    assert b'version = "0.10.0"' in acts["gatejigi.toml"].content
     assert b'profile = "generic"' in acts["gatejigi.toml"].content
     assert acts[".claude/skills/work/SKILL.md"].managed
     assert (
