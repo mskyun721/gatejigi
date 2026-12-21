@@ -74,6 +74,11 @@ def _build_parser() -> argparse.ArgumentParser:
                 action="store_true",
                 help="회귀 증명 실행: 바뀐 테스트가 base 에서 실패하고 현재 트리에서 통과하는지",
             )
+            p.add_argument(
+                "--write-baseline",
+                action="store_true",
+                help="스캐너가 지금 찾은 지적을 기준선 파일에 기록",
+            )
         if spec.name == "run":
             p.add_argument("task", nargs="?", help="시킬 작업")
             p.add_argument("--task-file", help="작업 내용을 담은 파일 ('-' 는 표준 입력)")

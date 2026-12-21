@@ -6,9 +6,22 @@ from gatejigi.core.git import STATE_DIR
 from gatejigi.core.paths import safe_dest
 from gatejigi.errors import GatejigiError
 
-SCHEMA = 1
+SCHEMA = 2
+READABLE = (1, 2)  # 1 has no findings; nothing else differs
 STATUSES = ("passed", "failed", "flaky", "not_run", "blocked")
 RUNS_NAME = "runs.jsonl"
+
+
+@dataclass(frozen=True)
+class Finding:
+    """One scanner finding. No message is kept: a scanner may quote what it found."""
+
+    rule: str
+    path: str
+    line: int | None
+    severity: str
+    fingerprint: str
+    state: str = "new"  # new | known (in the base baseline) | accepted (added by this change)
 
 
 @dataclass(frozen=True)
@@ -20,6 +33,8 @@ class CheckResult:
     summary: dict[str, int] = field(default_factory=dict)
     log: str | None = None
     note: str = ""
+    # Scanner findings the base baseline does not hold. Known ones are only counted in summary.
+    findings: tuple[Finding, ...] = ()
 
 
 @dataclass(frozen=True)
@@ -49,6 +64,18 @@ def write_evidence(root: Path, evidence: Evidence) -> Path:
                 "summary": r.summary,
                 "log": r.log,
                 "note": r.note,
+                "findings": [
+                    {
+                        "rule": f.rule,
+                        "path": f.path,
+                        "line": f.line,
+                        "severity": f.severity,
+                        "fingerprint": f.fingerprint,
+                        "state": f.state,
+                    }
+                    for f in r.findings
+                    if f.state != "known"
+                ],
             }
             for name, r in sorted(evidence.results.items())
         },
@@ -65,7 +92,7 @@ def read_evidence(root: Path, tree: str) -> Evidence | None:
         return None
     try:
         raw = json.loads(path.read_text(encoding="utf-8"))
-        if raw["schema"] != SCHEMA or raw["tree"] != tree:
+        if raw["schema"] not in READABLE or raw["tree"] != tree:
             raise ValueError("schema or tree mismatch")
         results = {
             str(name): CheckResult(
@@ -76,6 +103,17 @@ def read_evidence(root: Path, tree: str) -> Evidence | None:
                 summary={str(k): int(v) for k, v in body.get("summary", {}).items()},
                 log=body.get("log"),
                 note=str(body.get("note", "")),
+                findings=tuple(
+                    Finding(
+                        rule=str(f["rule"]),
+                        path=str(f["path"]),
+                        line=int(f["line"]) if f.get("line") is not None else None,
+                        severity=str(f["severity"]),
+                        fingerprint=str(f["fingerprint"]),
+                        state=str(f["state"]),
+                    )
+                    for f in body.get("findings", [])
+                ),
             )
             for name, body in raw["checks"].items()
         }

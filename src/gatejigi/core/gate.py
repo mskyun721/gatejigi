@@ -4,6 +4,7 @@ from dataclasses import dataclass
 from pathlib import Path
 from typing import Literal
 
+from gatejigi.core.baseline import BASELINE_NAME, Baseline, load_baseline
 from gatejigi.core.config import (
     BUILTIN_CHECKS,
     CONFIG_NAME,
@@ -13,6 +14,7 @@ from gatejigi.core.config import (
     Criteria,
     read_worktree_config,
     regression_hash,
+    scan_hash,
 )
 from gatejigi.core.deps import find_dependency_issues
 from gatejigi.core.evidence import Evidence, read_evidence
@@ -24,6 +26,7 @@ from gatejigi.core.git import (
     show_file,
     tree_hash,
 )
+from gatejigi.core.notes import Note
 from gatejigi.core.paths import match_path, matching
 from gatejigi.core.weakening import (
     find_config_weakening,
@@ -43,6 +46,7 @@ THREAT_MODEL = "THREAT-MODEL.md"
 THREAT_MODEL_SOURCE = "templates/defaults/THREAT-MODEL.md"
 THREAT_MODEL_MAX_LINES = 250
 MIN_THREATS = 3
+MAX_FINDINGS_SHOWN = 20
 
 
 __all__ = ["GateResult", "evaluate", "match_path"]
@@ -112,7 +116,12 @@ def _managed_files(root: Path) -> set[str]:
 
 
 def _check_failures(
-    criteria: Criteria, evidence: Evidence, ci: bool, work_type: str | None, since: str | None
+    criteria: Criteria,
+    evidence: Evidence,
+    ci: bool,
+    work_type: str | None,
+    since: str | None,
+    baseline: Baseline,
 ) -> tuple[list[str], list[str], list[str], list[str]]:
     failures, acks, warnings, incomplete = [], [], [], []
     checks = criteria.config.checks
@@ -132,6 +141,8 @@ def _check_failures(
             expected = BUILTIN_HASHES[name]
         elif name == REGRESSION:
             expected = regression_hash(checks[name], since)
+        elif checks[name].sarif:
+            expected = scan_hash(checks[name], baseline.digest(name))
         else:
             expected = checks[name].command_hash
         result = evidence.results.get(name)
@@ -144,6 +155,15 @@ def _check_failures(
         elif result.status == "passed":
             if name == SKILLS and result.summary.get("review"):
                 acks.append(f"스킬 점검: {result.note} (gatejigi verify --only {SKILLS})")
+            for finding in [f for f in result.findings if f.state == "accepted"]:
+                acks.append(
+                    Note(
+                        f"{name}: 기준선에 새로 넣은 지적 {finding.rule} ({finding.severity})"
+                        " — 지정 검토자 확인 필요",
+                        finding.path or None,
+                        finding.line,
+                    )
+                )
         elif result.status == "blocked":
             security = name in checks and checks[name].security
             message = f"{name}: 실행하지 못함 ({result.note or '사유 없음'})"
@@ -160,6 +180,16 @@ def _check_failures(
             detail = f", 로그 {result.log}" if result.log else ""
             note = f" {result.note}" if result.note else ""
             failures.append(f"{name}: {result.status}{note} ({rerun}{detail})")
+            # One item per finding, so each shows at its own line on the pull request.
+            new = [f for f in result.findings if f.state == "new" and f.path]
+            for finding in new[:MAX_FINDINGS_SHOWN]:
+                failures.append(
+                    Note(
+                        f"{name}: 새 지적 {finding.rule} ({finding.severity})",
+                        finding.path,
+                        finding.line,
+                    )
+                )
     return failures, acks, warnings, incomplete
 
 
@@ -248,13 +278,16 @@ def evaluate(
             failures.append(message + " (checkout 의 fetch-depth 확인)")
         else:
             acks.append(message)
+    baseline = load_baseline(root, criteria.base_rev)
+    if baseline.first:
+        acks.append(f"기준선 첫 도입: 현재 파일로 판정함 ({BASELINE_NAME})")
     evidence = read_evidence(root, tree)
     if evidence is None:
         failures.append("현재 작업 트리의 증거 없음: gatejigi verify 실행")
     else:
         work = work_key(branch)
         check_failures, check_acks, check_warnings, incomplete = _check_failures(
-            criteria, evidence, ci, work[0] if work else None, since
+            criteria, evidence, ci, work[0] if work else None, since, baseline
         )
         failures += check_failures
         acks += check_acks
