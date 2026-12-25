@@ -5,16 +5,10 @@ from pathlib import Path
 
 from gatejigi.checks.sarif import MAX_BYTES, parse_sarif
 from gatejigi.core.baseline import Baseline
-from gatejigi.core.config import SEVERITIES, CheckDef, scan_hash
+from gatejigi.core.config import CheckDef, scan_hash
 from gatejigi.core.evidence import CheckResult, Finding
 
 MAX_SHOWN = 3
-
-
-def _blocks(finding: Finding, check: CheckDef) -> bool:
-    if finding.state != "new" or finding.severity not in SEVERITIES:
-        return finding.state == "new"  # an unknown severity is not a reason to let it through
-    return SEVERITIES.index(finding.severity) >= SEVERITIES.index(check.fail_on)
 
 
 def _where(finding: Finding) -> str:
@@ -55,7 +49,7 @@ def judge_scan(
         return replace(ran, status="blocked", note=f"스캐너가 실행 실패를 보고함{exit_note}")
 
     findings = [replace(f, state=baseline.state(check.id, f.fingerprint)) for f in scan.findings]
-    blocking = [f for f in findings if _blocks(f, check)]
+    blocking = [f for f in findings if f.state == "new" and check.blocks(f.severity)]
     accepted = [f for f in findings if f.state == "accepted"]
     summary = {
         "findings": len(findings),

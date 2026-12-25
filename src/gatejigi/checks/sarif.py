@@ -52,6 +52,28 @@ def _severity(result: dict, rule: dict) -> str:
     return _LEVELS.get(level, "medium") if isinstance(level, str) else "medium"
 
 
+def _with_base(artifact: dict, run: dict) -> str | None:
+    """The location's uri, joined to the base directories the run declares for it.
+
+    An undeclared base (commonly %SRCROOT%) or a circular one is taken as the repository root.
+    """
+    uri = artifact.get("uri")
+    if not isinstance(uri, str) or not uri:
+        return None
+    declared = _dict(run.get("originalUriBaseIds"))
+    base_id, visited = artifact.get("uriBaseId"), set()
+    while isinstance(base_id, str) and base_id not in visited:
+        if urlparse(uri).scheme or uri.startswith("/"):
+            break
+        visited.add(base_id)
+        base = _dict(declared.get(base_id))
+        prefix = base.get("uri")
+        if isinstance(prefix, str) and prefix:
+            uri = f"{prefix.rstrip('/')}/{uri}"
+        base_id = base.get("uriBaseId")
+    return uri
+
+
 def _relative(uri: str, bases: tuple[Path, ...]) -> str:
     """The path as the repository names it, whether the tool wrote it absolute or relative."""
     parsed = urlparse(uri)
@@ -126,8 +148,8 @@ def parse_sarif(text: str, root: Path, tree_dir: Path | None = None) -> Scan:
             rule_id, rule = _rule_of(result, by_id, listed)
             locations = _list(result.get("locations"))
             physical = _dict(_dict(locations[0]).get("physicalLocation")) if locations else {}
-            uri = _dict(physical.get("artifactLocation")).get("uri")
-            path = _relative(uri, bases) if isinstance(uri, str) and uri else ""
+            uri = _with_base(_dict(physical.get("artifactLocation")), run)
+            path = _relative(uri, bases) if uri else ""
             start = _dict(physical.get("region")).get("startLine")
             line = start if isinstance(start, int) and not isinstance(start, bool) else None
             # The line's own text, so the finding keeps its identity when lines above it move.

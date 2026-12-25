@@ -182,7 +182,11 @@ def _check_failures(
             note = f" {result.note}" if result.note else ""
             failures.append(f"{name}: {result.status}{note} ({rerun}{detail})")
             # One item per finding, so each shows at its own line on the pull request.
-            new = [f for f in result.findings if f.state == "new" and f.path]
+            new = [
+                f
+                for f in result.findings
+                if f.state == "new" and f.path and checks[name].blocks(f.severity)
+            ]
             for finding in new[:MAX_FINDINGS_SHOWN]:
                 failures.append(
                     Note(
