@@ -25,6 +25,7 @@
 | `docs/research/similar-projects-review.md` | 비슷한 인기 프로젝트 비교와 적용 검토 | 2026-12-20 | 검수 전 |
 | `docs/research/similar-tools-by-area-review.md` | 영역별 유사 도구 적용 검토 | 2026-12-20 | 검수 전 |
 | `docs/research/skill-scanner-trial.md` | 스킬 점검기 비교 시험 결과 | 2026-12-22 | 검수 전 |
+| `docs/research/skill-rewrite-review.md` | 외부 스킬을 분석해 새로 작성하는 방식 검토 | 2026-12-25 | 검수 전 |
 | `docs/research/skill-repos-review.md` | 코딩 에이전트 스킬 저장소 비교와 적용 검토 | 2026-12-12 | 검수 전 |
 | `docs/superpowers/plans/2026-12-13-p0-skeleton.md` | P0 뼈대 Implementation Plan | 2026-12-13 | 완료 |
 | `docs/superpowers/plans/2026-12-14-p05-gate.md` | P0.5 gate Implementation Plan | 2026-12-14 | 완료 |
