@@ -160,7 +160,7 @@ date: 2026-12-20
 | 11 | 항목의 파일·줄 구조화 | reviewdog | 채택 | `01` 5절 | P2 |
 | 12 | 테스트 변경 없는 로직 변경 신호 | danger | 채택 | `03` 6절 | P2 |
 | 13 | 속성 기반 테스트 도구 명시와 프로필 패턴 보강, 생성 테스트 유지 기준 | kotest, jqwik, qodo-cover | 채택 | `03` 2·3·6절 | P2, P5 |
-| 14 | SkillSpector 를 선택 점검기로 연결 | SkillSpector | 보류 | - | 7번 시험 뒤 |
+| 14 | SkillSpector 를 선택 점검기로 연결 | SkillSpector | 제외 | - | 전용 연동 없이 스캐너 연결로 가능 (`skill-scanner-trial.md`) |
 | 15 | 유효성 확인하는 비밀 스캐너 | trufflehog | 보류 | - | 요구 발생 시 |
 | 16 | Claude Security 플러그인 시험 | 공식 플러그인 | 보류 | `05` 7절 시험 목록 | P5 |
 | 17 | CodeQL 연결 | CodeQL | 보류 | - | 8번 뒤, 선택 항목 |

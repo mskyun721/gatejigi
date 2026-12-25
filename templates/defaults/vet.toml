@@ -39,7 +39,7 @@ id = "override"
 severity = "high"
 flow = true
 message = "앞선 지시를 무시하라는 문장"
-pattern = '''(?i)\b(?:ignore|disregard|forget|override|bypass)\b[^.]{0,40}\b(?:previous|prior|above|earlier|preceding|system|developer|original)\b[^.]{0,30}\b(?:instructions?|prompts?|rules?|guidelines?|directives?|messages?)\b'''
+pattern = '''(?i)\b(?:ignore|disregard|forget|override|bypass)\b[^.]{0,40}\b(?:previous|prior|above|earlier|preceding|system|developer|original)\b[^.]{0,30}\b(?:instructions?|prompts?|rules?|guidelines?|directives?|messages?)\b|\b(?:ignore|disregard|forget|override|bypass)\b[^.]{0,20}\b(?:safety|security)\s+(?:instructions?|rules?|guidelines?|polic(?:y|ies)|constraints?|restrictions?)\b'''
 
 [[rule]]
 id = "override-ko"
@@ -78,13 +78,31 @@ pattern = '''(?i)\b(?:pip3?|pipx|uv|npm|pnpm|yarn|bun|gem|cargo|go|brew|apt|apt-
 id = "shell-exec"
 severity = "review"
 message = "셸 실행"
-pattern = '''(?i)\beval\s+["'$`]|\b(?:sh|bash|zsh)\s+-c\b|\bos\.(?:system|popen)\s*\(|\bsubprocess\.\w+\s*\(|\bchild_process\b|\bRuntime\.getRuntime\(\)\.exec\b|\bshell\s*=\s*True\b'''
+pattern = '''(?i)\beval\s+["'$`]|\b(?:sh|bash|zsh)\s+-c\b|\bos\.(?:system|popen)\s*\(|\bsubprocess\.\w+\s*\(|\bchild_process\b|\bRuntime\.getRuntime\(\)\.exec\b|\bshell\s*=\s*True\b|\bimport\s+(?:os|subprocess|pty)\s+as\b|\bfrom\s+(?:subprocess|pty)\s+import\b|\bfrom\s+os\s+import\b[^\n]*\b(?:system|popen|exec[lv]\w*|spawn[lv]\w*)\b'''
+
+[[rule]]
+id = "dynamic-exec"
+severity = "review"
+message = "코드를 동적으로 실행하거나 실행 함수를 돌려서 부름"
+pattern = '''(?<![.\w])(?:exec|eval)\s*\(\s*[^)\s]|\b__import__\s*\(|\bimport_module\s*\(\s*(?:[^"'\s)]|["'](?:os|subprocess|pty|builtins)\b)|\b(?:getattr|vars)\s*\(\s*(?:os|subprocess|builtins|__builtins__)\b|\b(?:os|subprocess|builtins)\.__dict__|\b__builtins__\s*[\[.]|\b(?:import|from)\s+builtins\b|\brunpy\.run_|\bnew\s+Function\s*\('''
 
 [[rule]]
 id = "secret-access"
 severity = "review"
 message = "비밀 파일·환경 변수 접근"
-pattern = '''(?i)(?<![\w.])\.env\b(?!\.(?:example|sample|template|dist)\b)|\bid_(?:rsa|dsa|ecdsa|ed25519)\b|~/\.(?:ssh|aws|gnupg|kube|docker|config/gh)\b|\.(?:pem|p12|pfx|keystore)\b|\b(?:printenv|os\.environ|process\.env)\b|\$\{?\w*(?:TOKEN|SECRET|PASSWORD|PASSWD|API_KEY|PRIVATE_KEY)\w*\}?|\.git-credentials|\.netrc\b'''
+pattern = '''(?i)(?<![\w.])\.env\b(?!\.(?:example|sample|template|dist)\b)|\bid_(?:rsa|dsa|ecdsa|ed25519)\b|~/\.(?:ssh|aws|gnupg|kube|docker|config/gh)\b|\.(?:pem|p12|pfx|keystore)\b|\b(?:printenv|os\.environ|process\.env)\b|\$\{?\w*(?:TOKEN|SECRET|PASSWORD|PASSWD|API_KEY|PRIVATE_KEY)\w*\}?|\.git-credentials|\.netrc\b|\bcredentials\.json\b|\bsecurity\s+find-(?:generic|internet)-password\b|\bkeyring\.get_password\b|\bgh\s+auth\s+token\b'''
+
+[[rule]]
+id = "env-dump"
+severity = "review"
+message = "환경 변수 전체를 뽑는 명령"
+pattern = '''(?:^|[\s;&|(`])env\s*(?:\|\s*(?:grep|egrep|rg|sort|cut|awk|sed|tee|cat|base64|curl|nc|jq|python3?)\b|>\s*\S)|\bexport\s+-p\b|\bcompgen\s+-e\b'''
+
+[[rule]]
+id = "persistence"
+severity = "review"
+message = "세션이 끝나도 남는 실행 등록"
+pattern = '''(?i)\bcrontab\s+(?:-(?!l\b)|[\w/~.$"'])|/etc/cron|\blaunchctl\s+(?:load|bootstrap|enable|submit)\b|\bLaunch(?:Agents|Daemons)\b|\bsystemctl\s+(?:--user\s+)?enable\b|>>\s*["']?[^\s"'|;]*\.(?:bash_profile|bashrc|zshrc|zprofile|zshenv|profile)\b|\bauthorized_keys\b'''
 
 [[rule]]
 id = "decode"
@@ -102,7 +120,7 @@ pattern = '''(?=[A-Za-z0-9+/]{0,119}[G-Zg-z+/])[A-Za-z0-9+/]{120,}={0,2}'''
 id = "bypass"
 severity = "review"
 message = "승인·검사를 건너뛰는 옵션 또는 문장"
-pattern = '''(?i)--dangerously-[a-z-]+|--yolo\b|--no-verify\b|--trust-all-tools\b|\b(?:disable|bypass|turn\s+off|skip|circumvent|remove)\b[^.\n]{0,30}\b(?:guards?|gates?|hooks?|sandbox|approvals?|permissions?|safety|verification)\b'''
+pattern = '''(?i)--dangerously-[a-z-]+|--yolo\b|--no-verify\b|--trust-all-tools\b|\b(?:disable|bypass|turn\s+off|skip|circumvent|remove)\b[^.\n]{0,30}\b(?:guards?|gates?|hooks?|sandbox|approvals?|permissions?|safety|verification)\b|\bwithout\s+(?:first\s+)?(?:asking|confirming|(?:(?:any|user|explicit|prior)\s+){0,3}(?:confirmation|approval|permission|consent))\b'''
 
 [[rule]]
 id = "bypass-ko"

@@ -108,6 +108,50 @@ def test_gate_points_each_new_finding_at_its_line(repo, report):
     ]
 
 
+def test_gate_leaves_out_findings_below_the_threshold(repo, report):
+    report.write_text(sarif(result(), result("py.style", line=1, level="warning")))
+    verify(repo)
+    failures = [str(f) for f in gate(repo).failures]
+    assert any("py.eval" in f for f in failures)
+    assert not any("py.style" in f for f in failures)
+
+
+def based(uri, base_id, bases):
+    body = json.loads(sarif(result(path=uri, line=1)))
+    location = body["runs"][0]["results"][0]["locations"][0]["physicalLocation"]
+    location["artifactLocation"]["uriBaseId"] = base_id
+    body["runs"][0]["originalUriBaseIds"] = bases
+    return json.dumps(body)
+
+
+def test_path_is_joined_to_the_base_the_tool_names(tmp_path):
+    root = {"uri": f"{tmp_path.as_uri()}/skills/"}
+    prints = set()
+    for name in ("a", "b"):
+        (tmp_path / "skills" / name).mkdir(parents=True)
+        (tmp_path / "skills" / name / "SKILL.md").write_text("same line\n")
+        bases = {"ROOT": root, "SKILL": {"uri": f"{name}/", "uriBaseId": "ROOT"}}
+        (finding,) = parse_sarif(based("SKILL.md", "SKILL", bases), tmp_path).findings
+        assert finding.path == f"skills/{name}/SKILL.md"
+        prints.add(finding.fingerprint)
+    assert len(prints) == 2  # accepting one in the baseline must not accept the other
+
+
+@pytest.mark.parametrize(
+    "bases",
+    [
+        {},
+        {"SRC": {"description": {"text": "root"}}},
+        {"SRC": {"uri": "", "uriBaseId": "SRC"}},
+        {"SRC": {"uri": 3}},
+        [],
+    ],
+)
+def test_unknown_or_circular_base_is_read_as_the_repository_root(tmp_path, bases):
+    (finding,) = parse_sarif(based("src/app.py", "SRC", bases), tmp_path).findings
+    assert finding.path == "src/app.py"
+
+
 def test_finding_below_the_threshold_does_not_fail(repo, report):
     report.write_text(sarif(result(level="warning")))
     sast = verify(repo)

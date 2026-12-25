@@ -42,6 +42,12 @@ class CheckDef:
         """A scanner: its verdict comes from the SARIF file it writes, not from its exit code."""
         return any(SARIF_PLACEHOLDER in arg for arg in self.argv)
 
+    def blocks(self, severity: str) -> bool:
+        """Whether a new finding of this severity fails the check. An unknown one does."""
+        if severity not in SEVERITIES:
+            return True
+        return SEVERITIES.index(severity) >= SEVERITIES.index(self.fail_on)
+
     @property
     def command_hash(self) -> str:
         parts: list[object] = [list(self.argv), self.timeout_sec]
