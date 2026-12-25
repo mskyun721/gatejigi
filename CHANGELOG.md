@@ -1,5 +1,10 @@
 # Changelog
 
+## 0.12.0
+
+- `tdd` 스킬 추가: 동작이 바뀌는 코드를 쓰기 전에 실패하는 테스트로 확인. `gatejigi setup` 이 대상 프로젝트에 설치
+- 외부 스킬은 설치하지 않고 분석한 뒤 새로 작성하는 절차 확정 (`docs/design/05-security.md` 5절)
+
 ## 0.11.0
 
 - 스킬 점검 규칙 추가: 환경 변수 전체를 뽑는 명령(`env-dump`), 세션이 끝나도 남는 실행 등록(`persistence`), 동적 코드 실행(`dynamic-exec`). 모두 `review`
