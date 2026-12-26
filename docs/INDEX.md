@@ -20,6 +20,7 @@
 | `docs/design/09-db-review.md` | DB 검토 | 2026-12-12 | 검수 전 |
 | `docs/design/11-structure-install.md` | 저장소 구조·패키징·설치 | 2026-12-13 | 검수 전 |
 | `docs/design/12-project-adaptation.md` | 프로젝트 적응 (언어·아키텍처·패키지 구조) | 2026-12-13 | 검수 전 |
+| `docs/guide/usage.md` | 설치와 사용 순서, 자주 보는 오류 | 2026-12-25 | 검수 전 |
 | `docs/research/pstack-adoption.md` | pstack 비교와 적용 판단 | 2026-12-12 | 검수 전 |
 | `docs/research/pstack-analysis.md` | pstack 상세 분석 | 2026-12-12 | 검수 전 |
 | `docs/research/similar-projects-review.md` | 비슷한 인기 프로젝트 비교와 적용 검토 | 2026-12-20 | 검수 전 |
