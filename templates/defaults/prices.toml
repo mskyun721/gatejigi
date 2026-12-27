@@ -1,0 +1,59 @@
+# `gatejigi run` 의 비용 추정에 쓰는 모델 단가. 단위: 100만 토큰당 달러.
+# 출처: https://platform.claude.com/docs/en/about-claude/pricing (2026-12-27 확인)
+# cache_write 는 5분 캐시 단가. 단가가 바뀌면 이 파일과 확인 날짜를 함께 고침.
+
+[models.claude-fable-5-2]
+input = 8.0
+cache_write = 10.0
+cache_read = 0.20
+output = 40.0
+
+[models.claude-fable-5-1]
+input = 10.0
+cache_write = 12.5
+cache_read = 0.25
+output = 50.0
+
+[models.claude-opus-5-6]
+input = 4.0
+cache_write = 5.0
+cache_read = 0.20
+output = 20.0
+
+[models.claude-opus-5-5]
+input = 4.0
+cache_write = 5.0
+cache_read = 0.20
+output = 20.0
+
+[models.claude-opus-5]
+input = 5.0
+cache_write = 6.25
+cache_read = 0.50
+output = 25.0
+
+[models.claude-sonnet-5-6]
+input = 2.0
+cache_write = 2.5
+cache_read = 0.10
+output = 10.0
+
+[models.claude-sonnet-5-5]
+input = 2.0
+cache_write = 2.5
+cache_read = 0.10
+output = 10.0
+
+[models.claude-haiku-5-5]
+input = 0.10
+cache_write = 0.125
+cache_read = 0.01
+output = 0.50
+
+# 요청 하나의 입력(캐시 포함)이 above 토큰을 넘으면 그 요청 전체에 적용하는 단가.
+[models.claude-haiku-5-5.long]
+above = 100_000
+input = 0.50
+cache_write = 0.625
+cache_read = 0.05
+output = 2.50

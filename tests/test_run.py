@@ -7,8 +7,10 @@ from helpers import commit, py, run
 
 from gatejigi.agent.commands import build_system, run_task
 from gatejigi.agent.loop import Reply, ToolCall, run_loop
+from gatejigi.agent.prices import load_prices, request_cost
 from gatejigi.agent.tools import Toolbox
 from gatejigi.cli import main
+from gatejigi.errors import GatejigiError
 from gatejigi.hosts import anthropic_api
 
 OK = py("pass")
@@ -251,6 +253,59 @@ def test_record_holds_cost_and_no_content(project):
     assert (record["model"], record["turns"], record["status"]) == ("m", 2, "done")
     assert record["usage"]["input_tokens"] == 4 and record["tools"] == {"read_file": 1}
     assert not any(m in text for m in ("task-marker", "answer-marker", "file-body-marker"))
+
+
+MODEL = {"provider": "anthropic", "model": "claude-opus-5-5", "effort": "high"}
+MILLION = {"input_tokens": 1_000_000}  # 4 dollars on this model
+
+
+def test_the_cost_limit_stops_before_the_next_request(project):
+    script = Script(*[reply(("list_files", {}), usage=MILLION) for _ in range(5)])
+    result, path = run_task(project, script, "t", MODEL, max_turns=5, max_cost_usd=8)
+    assert (result.status, result.turns, len(script.sent)) == ("cost-limit", 2, 2)
+    record = json.loads(path.read_text())
+    assert (record["status"], record["cost_usd"]) == ("cost-limit", 8.0)
+
+
+def test_a_run_that_finishes_on_its_last_request_is_done(project):
+    script = Script(reply(text="ok", usage=MILLION))
+    result, _ = run_task(project, script, "t", MODEL, max_turns=5, max_cost_usd=1)
+    assert result.status == "done"
+
+
+def test_a_model_without_a_price_runs_but_takes_no_cost_limit(project):
+    meta = {**MODEL, "model": "unlisted"}
+    result, path = run_task(project, Script(reply(text="ok")), "t", meta, max_turns=5)
+    assert result.status == "done" and json.loads(path.read_text())["cost_usd"] is None
+    script = Script(reply(text="ok"))
+    with pytest.raises(GatejigiError, match="unlisted"):
+        run_task(project, script, "t", meta, max_turns=5, max_cost_usd=1)
+    assert script.sent == []
+
+
+def test_each_kind_of_token_and_a_long_prompt_have_their_own_price():
+    prices = load_prices()
+    usage = {
+        "input_tokens": 1_000_000,
+        "cache_creation_input_tokens": 1_000_000,
+        "cache_read_input_tokens": 1_000_000,
+        "output_tokens": 1_000_000,
+    }
+    assert request_cost(prices["claude-opus-5-5"], usage) == pytest.approx(4 + 5 + 0.2 + 20)
+    haiku = prices["claude-haiku-5-5"]
+    assert request_cost(haiku, {"input_tokens": 100_000}) == pytest.approx(0.01)
+    long = {"input_tokens": 1, "cache_read_input_tokens": 100_000}
+    assert request_cost(haiku, long) == pytest.approx((0.5 + 100_000 * 0.05) / 1_000_000)
+
+
+def test_the_default_and_fallback_models_have_a_price():
+    assert {anthropic_api.DEFAULT_MODEL, *anthropic_api.FALLBACK_MODELS} <= set(load_prices())
+
+
+@pytest.mark.parametrize("value", ["0", "-1", "nan", "inf"])
+def test_a_cost_limit_must_be_a_positive_number(project, value, capsys):
+    assert main(["run", "t", "--root", str(project), f"--max-cost-usd={value}"]) != 0
+    assert "--max-cost-usd" in capsys.readouterr().err
 
 
 def test_failed_run_still_leaves_a_record(project):

@@ -47,13 +47,14 @@ class Tools(Protocol):
 
 @dataclass
 class RunResult:
-    status: str = "turn-limit"  # done | refused | truncated | stopped | turn-limit
+    status: str = "turn-limit"  # done | refused | truncated | stopped | turn-limit | cost-limit
     turns: int = 0
     usage: dict[str, int] = field(default_factory=lambda: dict.fromkeys(USAGE_KEYS, 0))
     tools: Counter = field(default_factory=Counter)
     refused: int = 0  # tool calls the guard or the person stopped
     models: list[str] = field(default_factory=list)
     detail: str = ""
+    cost_usd: float | None = None  # estimated; None when the model has no known price
 
 
 def run_loop(
@@ -63,17 +64,26 @@ def run_loop(
     task: str,
     *,
     max_turns: int,
+    cost: Callable[[Reply], float] | None = None,
+    max_cost_usd: float | None = None,
     on_text: Callable[[str], None] = lambda text: None,
     on_call: Callable[[ToolCall, ToolResult], None] = lambda call, result: None,
 ) -> RunResult:
-    result = RunResult()
+    result = RunResult(cost_usd=0.0 if cost else None)
     specs = tools.specs()
     messages: list[dict] = [{"role": "user", "content": task}]
     while result.turns < max_turns:
+        # Checked before a request, so the last one can go past the limit by its own cost.
+        if max_cost_usd is not None and (result.cost_usd or 0.0) >= max_cost_usd:
+            result.status = "cost-limit"
+            result.detail = f"비용 상한 {max_cost_usd:g}달러에 도달"
+            return result
         reply = provider.send(system, messages, specs)
         result.turns += 1
         for key in USAGE_KEYS:
             result.usage[key] += reply.usage.get(key, 0)
+        if cost:
+            result.cost_usd += cost(reply)
         if reply.model and reply.model not in result.models:
             result.models.append(reply.model)
         for text in reply.texts:

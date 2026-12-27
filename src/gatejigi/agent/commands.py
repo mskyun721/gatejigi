@@ -2,13 +2,16 @@
 
 import argparse
 import json
+import math
 import os
 import sys
+from collections.abc import Callable
 from datetime import UTC, datetime
 from pathlib import Path
 
 from gatejigi import __version__
-from gatejigi.agent.loop import Provider, RunResult, ToolCall, run_loop
+from gatejigi.agent.loop import Provider, Reply, RunResult, ToolCall, run_loop
+from gatejigi.agent.prices import load_prices, request_cost
 from gatejigi.agent.tools import Toolbox, ToolResult
 from gatejigi.core.git import STATE_DIR
 from gatejigi.core.paths import safe_dest
@@ -127,6 +130,7 @@ def write_record(root: Path, started: datetime, meta: dict, result: RunResult) -
         "status": result.status,
         "turns": result.turns,
         "usage": result.usage,
+        "cost_usd": None if result.cost_usd is None else round(result.cost_usd, 4),
         "tools": dict(sorted(result.tools.items())),
         "refused": result.refused,
     }
@@ -150,9 +154,27 @@ def _task(args: argparse.Namespace) -> str:
     return text
 
 
+def _cost_of(model: str) -> Callable[[Reply], float] | None:
+    """How to price a reply. A fallback model is billed at its own price when it is listed."""
+    prices = load_prices()
+    if model not in prices:
+        return None
+    return lambda reply: request_cost(prices.get(reply.model, prices[model]), reply.usage)
+
+
 def run_task(
-    root: Path, provider: Provider, task: str, meta: dict, *, max_turns: int, approve=_approve
+    root: Path,
+    provider: Provider,
+    task: str,
+    meta: dict,
+    *,
+    max_turns: int,
+    max_cost_usd: float | None = None,
+    approve=_approve,
 ) -> tuple[RunResult, Path]:
+    cost = _cost_of(meta["model"])
+    if max_cost_usd is not None and cost is None:
+        raise GatejigiError(f"단가를 모르는 모델이라 --max-cost-usd 를 쓸 수 없음: {meta['model']}")
     started = datetime.now(UTC)
     result = RunResult(status="error")
     try:
@@ -162,6 +184,8 @@ def run_task(
             build_system(root),
             task,
             max_turns=max_turns,
+            cost=cost,
+            max_cost_usd=max_cost_usd,
             on_text=lambda text: print(text, flush=True),
             on_call=_on_call,
         )
@@ -177,15 +201,22 @@ def cmd_run(args: argparse.Namespace) -> int:
     task = _task(args)
     if args.max_turns < 1:
         raise GatejigiError("--max-turns 는 1 이상")
+    limit = args.max_cost_usd
+    if limit is not None and not (math.isfinite(limit) and limit > 0):
+        raise GatejigiError("--max-cost-usd 는 0 보다 큰 수")
     model = args.model or os.environ.get(MODEL_ENV) or DEFAULT_MODEL
     provider = PROVIDERS[args.provider](model, args.effort)
     meta = {"provider": args.provider, "model": model, "effort": args.effort}
-    result, record = run_task(root, provider, task, meta, max_turns=args.max_turns)
+    result, record = run_task(
+        root, provider, task, meta, max_turns=args.max_turns, max_cost_usd=limit
+    )
     usage = result.usage
+    spent = "모름" if result.cost_usd is None else f"약 {result.cost_usd:.2f}달러"
     print(
         f"\n실행 {result.status}: {result.turns}턴, 모델 {model}, "
         f"입력 {usage['input_tokens']} / 출력 {usage['output_tokens']} / "
-        f"캐시 읽기 {usage['cache_read_input_tokens']} 토큰, 거부된 호출 {result.refused}건",
+        f"캐시 읽기 {usage['cache_read_input_tokens']} 토큰, 비용 {spent}, "
+        f"거부된 호출 {result.refused}건",
         file=sys.stderr,
     )
     if result.detail:

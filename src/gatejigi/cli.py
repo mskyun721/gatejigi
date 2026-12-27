@@ -90,6 +90,7 @@ def _build_parser() -> argparse.ArgumentParser:
             p.add_argument(
                 "--max-turns", type=int, default=DEFAULT_MAX_TURNS, help="모델 요청 횟수 상한"
             )
+            p.add_argument("--max-cost-usd", type=float, help="추정 비용 상한 (달러, 기본: 없음)")
         if spec.name == "skill":
             p.add_argument(
                 "action",

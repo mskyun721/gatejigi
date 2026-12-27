@@ -34,6 +34,11 @@ _GLOB = re.compile(r"[*?\[]")
 MAX_COMMAND = 50_000
 _BACKTICKS = re.compile(r"`([^`]*)`")
 _LOCAL = (".", "/", "~")
+# An address on this machine. The port ends at a slash, so user:password@host does not pass.
+_LOCAL_URL = re.compile(
+    r"(?:https?://)?(?:localhost|127\.0\.0\.1|0\.0\.0\.0|\[::1\])(?::(?:\d+|\$\{?\w+\}?))?(?:[/?#].*)?",
+    re.IGNORECASE,
+)
 _WORD_BREAK = re.compile(r"[\s'\"(),;=\[\]{}]+")
 
 
@@ -53,6 +58,7 @@ class Rule:
     tokens: tuple[re.Pattern[str], ...] = ()
     text: re.Pattern[str] | None = None
     unpinned: re.Pattern[str] | None = None
+    outside: bool = False  # only when an address other than this machine is named
 
 
 @dataclass(frozen=True)
@@ -108,6 +114,7 @@ def _rule(raw: dict, where: str) -> Rule:
         tokens=tuple(_regex(t, f"{where}.tokens") for t in raw.get("tokens", ())),
         text=_regex(raw["text"], f"{where}.text") if "text" in raw else None,
         unpinned=_regex(raw["unpinned"], f"{where}.unpinned") if "unpinned" in raw else None,
+        outside=raw.get("outside", False) is True,
     )
 
 
@@ -376,6 +383,24 @@ def _positionals(rules: Rules, program: str, args: list[str]) -> list[str]:
     return out
 
 
+def _only_local(rules: Rules, program: str, args: list[str]) -> bool:
+    """Whether every address in the command is on this machine. In doubt, it is not."""
+    value_flags = rules.value_flags.get(program, frozenset())
+    found, skip = [], False
+    for arg in args:
+        if skip:
+            skip = False
+        elif arg in value_flags or (
+            re.fullmatch(r"-[A-Za-z]{2,}", arg) and f"-{arg[-1]}" in value_flags
+        ):
+            skip = True
+        elif not arg.startswith("-"):
+            found.append(arg)
+        elif "=" in arg and "://" in arg:
+            found.append(arg.split("=", 1)[1])
+    return bool(found) and all(_LOCAL_URL.fullmatch(arg) for arg in found)
+
+
 def _rule_matches(
     rule: Rule, program: str, args: list[str], positionals: list[str], text: str
 ) -> bool:
@@ -472,6 +497,8 @@ def _check(rules: Rules, root: Path, cwd: Path, command: str, depth: int) -> lis
         positionals = _positionals(rules, program, args)
         for rule in rules.rules:
             if _rule_matches(rule, program, args, positionals, " ".join(tokens)):
+                if rule.outside and _only_local(rules, program, args):
+                    continue
                 findings.append(Finding(rule.action, rule.reason))
 
     for (_, program), (next_op, next_program) in zip(parsed, parsed[1:], strict=False):

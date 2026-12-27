@@ -1,5 +1,10 @@
 # Changelog
 
+## 0.15.0
+
+- guard 기본 규칙 추가: 파일·데이터를 외부로 보내는 명령(`curl`·`wget` 의 본문·파일 전송, `scp`, `rsync`, `sftp`, `nc`, `gh gist create`, `gh release upload`, 클라우드 저장소 업로드)은 사용자 확인. 이 컴퓨터(localhost)로만 보내는 HTTP 요청은 제외
+- `gatejigi run --max-cost-usd`: 추정 비용이 상한에 닿으면 다음 모델 요청 전에 중단. 실행 기록에 `cost_usd` 추가
+
 ## 0.14.0
 
 - `gatejigi eval run`: 호스트 내장 평가 명령으로 `evals/` 의 케이스를 실행하고 케이스별 점수를 `evals/baseline.json` 과 비교. 허용 폭(0.15)을 넘게 떨어지면 종료 코드 1, 기준선이 없거나 3회 미만 실행이면 종료 코드 2
