@@ -1,5 +1,10 @@
 # Changelog
 
+## 0.13.0
+
+- `gatejigi setup` 이 PR 템플릿 틀(`.github/pull_request_template.md`)을 놓음: 목표, 변경, Test Plan, 사람 확인 필요, 위험. PR 템플릿이 이미 있는 프로젝트는 건드리지 않음
+- `gatejigi uninstall` 은 고치지 않은 PR 템플릿 틀만 삭제
+
 ## 0.12.0
 
 - `tdd` 스킬 추가: 동작이 바뀌는 코드를 쓰기 전에 실패하는 테스트로 확인. `gatejigi setup` 이 대상 프로젝트에 설치
