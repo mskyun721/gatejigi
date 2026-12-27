@@ -15,6 +15,9 @@ IGNORE_FILE = ".gitignore"
 IGNORE_LINE = ".gatejigi/"
 THREAT_MODEL = "THREAT-MODEL.md"
 THREAT_MODEL_SOURCE = "templates/defaults/THREAT-MODEL.md"
+PR_TEMPLATE = ".github/pull_request_template.md"
+PR_TEMPLATE_SOURCE = "templates/defaults/pull_request_template.md"
+_PR_TEMPLATE_DIRS = (".github", ".", "docs")
 HOOK_STAGES = ("pre-commit", "pre-push")
 UNSET_SOURCE = b"<owner>/<repo>"
 _CI_DEST = {"github-actions": ".github/workflows/gatejigi.yml"}
@@ -66,6 +69,16 @@ def _guard_action(root: Path, name: str, no_guard: bool) -> Action:
         return Action(dest, "unchanged", content, source)
     hint = f"기존 설정 있음: {source} 의 hook 항목을 직접 추가"
     return Action(dest, "conflict", content, source, reason=hint)
+
+
+def _has_pr_template(root: Path) -> bool:
+    """Whether the project has a PR template where the forge looks, in any letter case."""
+    stem = Path(PR_TEMPLATE).stem
+    for folder in _PR_TEMPLATE_DIRS:
+        parent = root / folder
+        if parent.is_dir() and any(p.stem.lower() == stem for p in parent.iterdir()):
+            return True
+    return False
 
 
 def build_plan(
@@ -137,6 +150,17 @@ def build_plan(
             actions.append(Action(ci_dest, "skip", source=source, reason=reason))
         else:
             actions.append(_file_action(root, ci_dest, content, source, managed=True))
+
+    # A frame for the project to edit, like the threat model. Their own template is left alone.
+    if no_ci:
+        actions.append(Action(PR_TEMPLATE, "skip", reason="--no-ci"))
+    elif det.ci not in _CI_DEST:
+        actions.append(Action(PR_TEMPLATE, "skip", reason="지원하는 CI 없음"))
+    elif _has_pr_template(root):
+        actions.append(Action(PR_TEMPLATE, "unchanged", source=PR_TEMPLATE_SOURCE))
+    else:
+        frame = (data_root() / PR_TEMPLATE_SOURCE).read_bytes()
+        actions.append(Action(PR_TEMPLATE, "create", frame, PR_TEMPLATE_SOURCE))
 
     ignore = root / IGNORE_FILE
     lines = ignore.read_text(encoding="utf-8").splitlines() if ignore.is_file() else []
