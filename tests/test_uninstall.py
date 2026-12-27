@@ -58,3 +58,11 @@ def test_setup_after_uninstall_restores(project):
     main(["uninstall", "--root", str(project), "--yes"])
     setup(project)
     assert (project / ".claude/skills/work/SKILL.md").is_file()
+
+
+def test_uninstall_keeps_a_pr_template_someone_wrote_in(project):
+    setup(project)
+    template = project / ".github/pull_request_template.md"
+    template.write_text(template.read_text() + "\n- [ ] 결제 통합 테스트\n")
+    assert main(["uninstall", "--root", str(project), "--yes"]) == 0
+    assert template.exists()

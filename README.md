@@ -28,11 +28,13 @@ gatejigi setup
 | guard hook | `.claude/settings.json` (이미 있으면 건드리지 않음). claude 와 copilot 이 함께 읽음 |
 | CI workflow | `.github/workflows/gatejigi.yml` |
 | 위협 모델 틀 | `THREAT-MODEL.md` (이미 있으면 건드리지 않음) |
+| PR 템플릿 틀 | `.github/pull_request_template.md` (PR 템플릿이 이미 있으면 건드리지 않음) |
 | 무시 목록 | `.gitignore` 에 `.gatejigi/` 한 줄 |
 
 - 내용이 다른 파일이 이미 있으면 덮어쓰지 않고 알려 준다.
 - 다시 실행해도 결과가 같다. 계획만 보려면 `gatejigi setup --dry-run`.
 - 쓴 파일은 `gatejigi.lock` 에 기록된다. `gatejigi setup --check` 로 원본과 달라졌는지 확인한다.
+- PR 템플릿 틀은 목표, 변경, Test Plan, 사람 확인 필요, 위험 절로 되어 있다. `gatejigi gate` 가 출력한 "사람 확인 필요" 항목을 PR 본문에 옮기는 자리다. 프로젝트에 맞게 고쳐 쓴다. `--no-ci` 를 주면 함께 생략된다.
 - 옵션: `--profile <이름>`, `--host <이름>`, `--no-ci`, `--no-hooks`, `--no-guard`, `--yes`.
 
 적용 후 상태는 `gatejigi doctor` 로 점검한다.
@@ -390,7 +392,7 @@ gatejigi run "주문 조회 API 에 기간 필터를 추가"
 gatejigi uninstall
 ```
 
-`gatejigi.lock` 에 기록된 파일과 gatejigi 이 설치한 git hook, guard hook 설정을 지운다. 설치 후 직접 고친 파일과 `gatejigi.toml` 은 남긴다. `THREAT-MODEL.md` 는 빈 틀 그대로일 때만 지운다.
+`gatejigi.lock` 에 기록된 파일과 gatejigi 이 설치한 git hook, guard hook 설정을 지운다. 설치 후 직접 고친 파일과 `gatejigi.toml` 은 남긴다. `THREAT-MODEL.md` 와 PR 템플릿은 틀 그대로일 때만 지운다.
 
 ## 명령
 

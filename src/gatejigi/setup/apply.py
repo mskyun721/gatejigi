@@ -11,6 +11,8 @@ from gatejigi.setup.paths import safe_dest
 from gatejigi.setup.plan import (
     HOOK_STAGES,
     IGNORE_FILE,
+    PR_TEMPLATE,
+    PR_TEMPLATE_SOURCE,
     THREAT_MODEL,
     THREAT_MODEL_SOURCE,
     Action,
@@ -140,6 +142,13 @@ def uninstall(root: Path, lock: Lock) -> UninstallResult:
     if frame.is_file() and frame.read_bytes() == (data_root() / THREAT_MODEL_SOURCE).read_bytes():
         frame.unlink()
         result.removed.append(THREAT_MODEL)
+
+    template = safe_dest(root, PR_TEMPLATE)
+    shipped = (data_root() / PR_TEMPLATE_SOURCE).read_bytes()
+    if template.is_file() and template.read_bytes() == shipped:
+        template.unlink()
+        _prune_empty_parents(root, template)
+        result.removed.append(PR_TEMPLATE)
 
     if lock.gitignore_lines and ignore.is_file():
         lines = ignore.read_text(encoding="utf-8").splitlines()
