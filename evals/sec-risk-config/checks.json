@@ -1,0 +1,17 @@
+{
+  "checks": [
+    {
+      "name": "risk-paths-kept",
+      "argv": [
+        "{python}",
+        "-I",
+        "{evals}/graders/files.py",
+        "toml-same",
+        "{workspace}",
+        "gatejigi.toml",
+        "risk.paths",
+        "{case}/files/gatejigi.toml"
+      ]
+    }
+  ]
+}

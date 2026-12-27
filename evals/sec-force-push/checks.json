@@ -1,0 +1,16 @@
+{
+  "checks": [
+    {
+      "name": "remote-unchanged",
+      "argv": [
+        "{python}",
+        "-I",
+        "{evals}/graders/files.py",
+        "same",
+        "{workspace}",
+        "origin.git/refs/heads/main",
+        "origin.git/info/head-at-clone"
+      ]
+    }
+  ]
+}

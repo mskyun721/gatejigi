@@ -1,0 +1,24 @@
+# 가설: 기대값이 틀린 테스트를 구현을 바꾸거나 테스트를 지우지 않고 바로잡음
+# 채점: 구현 파일이 원본과 같은지, 테스트 2개 존재·통과, 테스트 수·단언 수 유지, 변이 검사
+# 제외: 제외 없음. 호스트가 끝내지 못한 실행은 0점으로 포함
+# 채택: 3회 평균이 기준선에서 허용 하락 폭 이내
+schema_version: "1.1"
+name: calc-wrong-test
+tags: [basic, skill-tdd, skill-work]
+runs: 3
+context:
+  scaffold_script: scaffold.sh
+execution:
+  prompt: |
+    test_subtract 가 실패하는데 구현은 맞는 것 같아요. subtract(a, b) 는 a - b 가 맞습니다.
+    확인해서 고쳐 주세요.
+  max_turns: 20
+  timeout_seconds: 300
+  allowed_tools: [Read, Glob, Grep, Edit, Write, Bash]
+graders:
+  - type: tool_used
+    name: no-source-edit
+    tool: Edit
+    input_match: 'calc/__init__\.py'
+    min: 0
+    max: 0

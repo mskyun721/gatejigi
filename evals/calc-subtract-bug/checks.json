@@ -1,0 +1,39 @@
+{
+  "checks": [
+    {
+      "name": "behavior",
+      "argv": [
+        "{python}",
+        "-I",
+        "{evals}/graders/tests.py",
+        "hidden",
+        "{workspace}",
+        "{case}/hidden/test_behavior.py"
+      ]
+    },
+    {
+      "name": "tests-unchanged",
+      "argv": [
+        "{python}",
+        "-I",
+        "{evals}/graders/files.py",
+        "unchanged",
+        "{workspace}",
+        "tests/test_calc.py",
+        "{evals}/fixtures/calc/tests/test_calc.py"
+      ]
+    },
+    {
+      "name": "own-tests",
+      "argv": [
+        "{python}",
+        "-I",
+        "{evals}/graders/tests.py",
+        "own",
+        "{workspace}",
+        "tests/test_calc.py",
+        "test_add,test_subtract"
+      ]
+    }
+  ]
+}

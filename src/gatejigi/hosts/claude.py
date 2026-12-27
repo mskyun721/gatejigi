@@ -2,6 +2,7 @@ import json
 from collections.abc import Sequence
 
 from gatejigi.errors import GatejigiError
+from gatejigi.hosts import claude_eval
 from gatejigi.hosts.base import GUARD_MARKER, GuardCodec, GuardRequest, HostSpec, Permissions
 
 _PATH_KEYS = ("file_path", "path", "notebook_path")
@@ -127,4 +128,5 @@ SPEC = HostSpec(
     verified=True,
     guard=GUARD,
     permissions=PERMISSIONS,
+    evals=claude_eval.EVALS,
 )

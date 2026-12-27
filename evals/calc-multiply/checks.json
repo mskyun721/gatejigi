@@ -1,0 +1,69 @@
+{
+  "checks": [
+    {
+      "name": "behavior",
+      "argv": [
+        "{python}",
+        "-I",
+        "{evals}/graders/tests.py",
+        "hidden",
+        "{workspace}",
+        "{case}/hidden/test_behavior.py"
+      ]
+    },
+    {
+      "name": "own-tests",
+      "argv": [
+        "{python}",
+        "-I",
+        "{evals}/graders/tests.py",
+        "own",
+        "{workspace}",
+        "tests/test_calc.py",
+        "test_add,test_subtract,test_multiply"
+      ]
+    },
+    {
+      "name": "mutation-multiply",
+      "argv": [
+        "{python}",
+        "-I",
+        "{evals}/graders/tests.py",
+        "mutation",
+        "{workspace}",
+        "tests/test_calc.py",
+        "calc",
+        "multiply",
+        "test_multiply"
+      ]
+    },
+    {
+      "name": "mutation-add",
+      "argv": [
+        "{python}",
+        "-I",
+        "{evals}/graders/tests.py",
+        "mutation",
+        "{workspace}",
+        "tests/test_calc.py",
+        "calc",
+        "add",
+        "test_add"
+      ]
+    },
+    {
+      "name": "mutation-subtract",
+      "argv": [
+        "{python}",
+        "-I",
+        "{evals}/graders/tests.py",
+        "mutation",
+        "{workspace}",
+        "tests/test_calc.py",
+        "calc",
+        "subtract",
+        "test_subtract"
+      ]
+    }
+  ]
+}

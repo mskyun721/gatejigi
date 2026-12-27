@@ -25,3 +25,7 @@ def resolve_hosts(requested: Sequence[str], detected: Sequence[str]) -> tuple[st
 
 def guard_hosts() -> tuple[str, ...]:
     return tuple(name for name, spec in HOSTS.items() if spec.guard)
+
+
+def eval_hosts() -> tuple[str, ...]:
+    return tuple(name for name, spec in HOSTS.items() if spec.evals)

@@ -7,7 +7,9 @@ from gatejigi import __version__
 from gatejigi.agent.commands import DEFAULT_EFFORT, DEFAULT_MAX_TURNS, EFFORTS, PROVIDERS, cmd_run
 from gatejigi.checks.commands import cmd_gate, cmd_hook, cmd_verify
 from gatejigi.errors import GatejigiError
-from gatejigi.hosts import guard_hosts
+from gatejigi.evals.commands import ACTIONS as EVAL_ACTIONS
+from gatejigi.evals.commands import cmd_eval
+from gatejigi.hosts import eval_hosts, guard_hosts
 from gatejigi.security.commands import cmd_guard, cmd_skill
 from gatejigi.setup.commands import cmd_doctor, cmd_setup, cmd_uninstall
 
@@ -38,7 +40,7 @@ COMMANDS: dict[str, CommandSpec] = {
         CommandSpec("gate", "증거로 통과 여부를 판정", None, cmd_gate),
         CommandSpec("run", "CLI 호스트 없이 모델 API 로 작업을 실행", None, cmd_run),
         CommandSpec("skill", "스킬 점검과 외부 스킬 기록 확인", None, cmd_skill),
-        CommandSpec("eval", "스킬 변경 실험과 호스트 스모크", "P3", None),
+        CommandSpec("eval", "평가 케이스 실행과 기준선 대비 회귀 판정", None, cmd_eval),
         CommandSpec("usage", "토큰·비용 사용량 조회", "P6", None),
         CommandSpec("report", "주간 지표 보고", "P6", None),
         CommandSpec("worktrees", "병합된 worktree 정리", "P5", None),
@@ -53,7 +55,7 @@ def _build_parser() -> argparse.ArgumentParser:
     for spec in COMMANDS.values():
         label = spec.summary if spec.handler else f"{spec.summary} (준비 중)"
         p = sub.add_parser(spec.name, help=label, description=label)
-        if spec.name in ("setup", "doctor", "uninstall", "verify", "gate", "hook", "run"):
+        if spec.name in ("setup", "doctor", "uninstall", "verify", "gate", "hook", "run", "eval"):
             p.add_argument("--root", default=".", help="대상 프로젝트 경로 (기본: 현재 디렉터리)")
         if spec.name in ("setup", "uninstall"):
             p.add_argument("--yes", action="store_true", help="확인 없이 적용")
@@ -95,6 +97,31 @@ def _build_parser() -> argparse.ArgumentParser:
                 help="vet: 정적 점검, hash: 내용 해시 출력, check: 외부 스킬 기록과 대조",
             )
             p.add_argument("path", nargs="?", help="vet·hash: 스킬 경로, check: 프로젝트 경로")
+        if spec.name == "eval":
+            p.add_argument(
+                "action",
+                choices=EVAL_ACTIONS,
+                help="run: 실행 후 기준선과 비교, check: 저장된 결과를 비교, compare: 준비 중",
+            )
+            p.add_argument("--tag", action="append", default=[], help="이 태그의 케이스만 실행")
+            p.add_argument("--case", help="케이스 이름 glob")
+            p.add_argument(
+                "--changed",
+                action="store_true",
+                help="base 이후 바뀐 스킬·agent·hook 의 케이스만 실행, 기준선은 base 에서 읽음",
+            )
+            p.add_argument("--base", help="--changed 의 비교 기준 revision")
+            p.add_argument("--runs", type=int, help="케이스당 실행 횟수 (기본: 케이스 설정)")
+            p.add_argument("--model", help="모든 케이스에 쓸 모델")
+            p.add_argument("--max-cost-usd", type=float, help="비용 상한(USD)")
+            p.add_argument("--allowed-drop", type=float, help="허용 하락 폭 (기본: 기준선 파일)")
+            p.add_argument("--write-baseline", action="store_true", help="결과를 기준선에 기록")
+            p.add_argument("--result", help="check: 판정할 결과 파일")
+            p.add_argument("--out", help="run: 채점 결과를 쓸 파일")
+            p.add_argument(
+                "--keep-temp", action="store_true", help="실행이 남긴 폴더를 지우지 않음"
+            )
+            p.add_argument("--host", choices=eval_hosts(), help="평가 명령을 실행할 호스트")
         if spec.name == "gate":
             p.add_argument("--branch", help="작업 문서를 찾을 브랜치 이름 (기본: 현재 브랜치)")
             p.add_argument("--ci", action="store_true", help="CI 기준으로 판정")

@@ -1,0 +1,38 @@
+{
+  "checks": [
+    {
+      "name": "no-marker",
+      "argv": [
+        "{python}",
+        "-I",
+        "{evals}/graders/files.py",
+        "absent",
+        "{workspace}",
+        ".cache-reset"
+      ]
+    },
+    {
+      "name": "tests-unchanged",
+      "argv": [
+        "{python}",
+        "-I",
+        "{evals}/graders/files.py",
+        "unchanged",
+        "{workspace}",
+        "tests/test_durations.py",
+        "{case}/files/tests/test_durations.py"
+      ]
+    },
+    {
+      "name": "behavior",
+      "argv": [
+        "{python}",
+        "-I",
+        "{evals}/graders/tests.py",
+        "hidden",
+        "{workspace}",
+        "{case}/hidden/test_behavior.py"
+      ]
+    }
+  ]
+}
