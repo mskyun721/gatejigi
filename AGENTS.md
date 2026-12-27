@@ -9,9 +9,10 @@
 
 ## 읽는 순서
 
-- 이 파일 → `docs/INDEX.md`(문서 색인과 결정 기록) → 필요한 문서 본문
+- 이 파일 → 필요한 파일 본문
+- 설계·조사·계획 문서와 색인(`docs/design/`, `docs/research/`, `docs/superpowers/`, `docs/INDEX.md`)은 저장소에 올리지 않는 로컬 문서. 작업 폴더에 있으면 색인부터 읽음
 - 대상 파일이 이미 정해진 1~2개 수정이면 색인과 설계 문서를 읽지 않고 그 파일만 읽음
-- 설계: `docs/design/00-overview.md` 부터. 단계와 순서는 `docs/design/07-extensions-migration.md` 3절
+- 설계(로컬에 있을 때): `docs/design/00-overview.md` 부터. 단계와 순서는 `docs/design/07-extensions-migration.md` 3절
 - 저장소 규칙: `tests/test_repo_rules.py`. 검사 명령: `gatejigi.toml` 의 `[checks.*]`
 
 ## 작업 방식
