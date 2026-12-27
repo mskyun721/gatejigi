@@ -8,3 +8,8 @@ __pycache__/
 .env
 .env.*
 !.env.example
+# 저장소에 올리지 않는 내부 문서
+docs/design/
+docs/research/
+docs/superpowers/
+docs/INDEX.md
