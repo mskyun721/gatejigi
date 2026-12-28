@@ -302,6 +302,7 @@ gatejigi verify --write-baseline   # 스캐너가 지금 찾은 지적을 기준
 | `git push`, `gh pr create`, 배포·게시 명령 | gate 실행. 실패하면 거부, 통과하면 사용자 확인 |
 | 강제 push, 이력 재작성, 브랜치·데이터 삭제 | 사용자 확인 |
 | 전역 설치, 버전을 고정하지 않은 패키지 설치 | 사용자 확인 |
+| 파일·데이터를 외부로 보내는 명령 (`curl -d`, `scp`, `gh gist create` 등) | 사용자 확인 |
 | `gatejigi.toml`, git hook, 호스트 설정, CI workflow 수정 | 사용자 확인 |
 | git hook 우회 (`--no-verify`) | 사용자 확인 |
 
@@ -310,6 +311,7 @@ gatejigi verify --write-baseline   # 스캐너가 지금 찾은 지적을 기준
 - `.claude/settings.json` 이 이미 있으면 `hooks/hooks.json` 의 `PreToolUse` 항목을 직접 옮겨 적는다. Claude Code 플러그인으로 설치하면 hook 이 함께 등록된다.
 - Copilot CLI 는 같은 `.claude/settings.json` 을 읽는다. 신뢰한 폴더에서만 프로젝트 hook 을 실행하므로 폴더를 신뢰하거나 `copilot --trust-folder` 로 실행한다.
 - hook 이 제한 시간(60초)을 넘기면 호스트는 호출을 막지 않고 자신의 권한 흐름으로 넘긴다.
+- `curl`·`wget` 의 주소가 모두 이 컴퓨터(`localhost`, `127.0.0.1` 등)면 외부 전송으로 보지 않는다. 스크립트 안의 전송과 `ssh` 로 넘기는 파이프는 판별하지 못하므로 호스트의 sandbox 나 네트워크 허용 목록을 함께 쓴다.
 - 검색 패턴, 문장, glob 인자는 파일 이름으로 보지 않는다. `git` 에 넘긴 비밀 파일은 커밋 전 비밀 스캔이 다룬다.
 - gate 는 명령을 실행한 폴더의 저장소를 기준으로 판정한다.
 - 기본 규칙은 `templates/defaults/guard.toml` 에 있다. 프로젝트는 규칙을 더할 수만 있다. 정규식은 명령 한 줄(`;`, `&&`, `|` 로 나눈 각 부분)에 적용된다.
@@ -374,7 +376,7 @@ gatejigi run "주문 조회 API 에 기간 필터를 추가"
 - `git push`, PR 생성, 배포 명령은 gate 가 통과해야 확인 단계로 넘어간다.
 - 모델이 실행하는 명령에는 API 인증 환경 변수를 넘기지 않는다.
 - 프로젝트의 `AGENTS.md` 와 설치된 스킬 목록을 지침으로 준다.
-- 실행마다 모델, 턴 수, 토큰 사용량, 도구 호출 수를 `.gatejigi/runs/` 에 기록한다. 작업 내용, 소스, 도구 출력은 기록하지 않는다.
+- 실행마다 모델, 턴 수, 토큰 사용량, 추정 비용, 도구 호출 수를 `.gatejigi/runs/` 에 기록한다. 작업 내용, 소스, 도구 출력은 기록하지 않는다.
 
 | 옵션 | 뜻 | 기본값 |
 |---|---|---|
@@ -382,9 +384,11 @@ gatejigi run "주문 조회 API 에 기간 필터를 추가"
 | `--model <ID>` | 모델. 환경 변수 `GATEJIGI_MODEL` 로도 지정 | `claude-opus-5-5` |
 | `--effort <단계>` | `low`, `medium`, `high`, `xhigh`, `max` | `high` |
 | `--max-turns <수>` | 모델 요청 횟수 상한 | 60 |
+| `--max-cost-usd <금액>` | 추정 비용 상한 (달러) | 없음 |
 | `--provider <이름>` | 모델 제공자. 현재 `anthropic` | `anthropic` |
 
-- 종료 코드는 모델이 작업을 끝냈으면 0, 턴 상한·거절·출력 잘림·API 오류면 1 이다. 판정은 `gatejigi gate` 로 따로 확인한다.
+- 종료 코드는 모델이 작업을 끝냈으면 0, 턴 상한·비용 상한·거절·출력 잘림·API 오류면 1 이다. 판정은 `gatejigi gate` 로 따로 확인한다.
+- 비용은 `templates/defaults/prices.toml` 의 단가로 추정하며 실제 청구액과 다를 수 있다. 상한은 요청을 보내기 전에 확인하므로 마지막 요청 하나만큼 넘을 수 있다. 단가표에 없는 모델에는 `--max-cost-usd` 를 쓸 수 없다.
 - 안전 분류기가 요청을 거절하면 API 가 같은 요청을 다른 모델로 이어서 처리한다(지원 모델만). 답한 모델은 기록의 `answered_by` 에 남는다.
 - 명령 실행은 격리되지 않는다. guard 규칙은 실수를 일찍 막는 장치이므로, 신뢰하지 않는 저장소는 컨테이너 같은 격리 환경에서 실행한다.
 

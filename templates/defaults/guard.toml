@@ -100,9 +100,22 @@ uv = ["-r", "--requirement", "-c", "--constraint", "-e", "--editable", "-p", "--
 npm = ["--prefix", "-w", "--workspace", "--registry"]
 pnpm = ["-C", "--dir", "--filter", "--registry"]
 yarn = ["--cwd", "--registry"]
+aws = ["--profile", "--region", "--endpoint-url", "--output"]
+gcloud = ["--project", "--account", "--configuration"]
+# 다른 주소로 보내게 하는 옵션(--proxy, --url, --resolve, --connect-to, -x, -K)은 일부러 뺌.
+# 그 값이 주소로 읽혀 외부 전송 규칙에 걸림.
+curl = [
+    "-d", "--data", "--data-ascii", "--data-binary", "--data-raw", "--data-urlencode", "--json",
+    "-F", "--form", "--form-string", "-T", "--upload-file", "-X", "--request", "-H", "--header",
+    "-o", "--output", "-u", "--user", "-A", "--user-agent", "-b", "--cookie", "-c", "--cookie-jar",
+    "-e", "--referer", "-m", "--max-time", "--connect-timeout", "--retry", "--retry-delay",
+    "-w", "--write-out", "-D", "--dump-header", "--cacert", "-E", "--cert", "--key",
+]
+wget = ["-O", "--output-document", "-P", "--directory-prefix", "--header", "--method", "--post-data", "--post-file", "--body-data", "--body-file", "-T", "--timeout", "-t", "--tries"]
 
 # 규칙: program 과 args(맨 앞 하위 명령)가 맞고, tokens 의 정규식마다 맞는 인자가 있고,
 # text 가 명령 전체에 맞으면 적용. unpinned 는 남은 인자 중 이 정규식이 없는 것이 있을 때만 적용.
+# outside = true 면 명령에 적힌 주소가 모두 이 컴퓨터(localhost 등)일 때는 적용하지 않음.
 # action: deny(거부) | ask(사용자 확인) | gate(gate 실행 후 사용자 확인)
 
 [[rule]]
@@ -320,3 +333,54 @@ reason = "버전을 고정하지 않은 패키지 설치"
 program = ["pip", "pip3", "uv", "poetry", "pdm"]
 args = [["install"], ["pip", "install"], ["add"]]
 unpinned = '==[0-9]'
+
+[[rule]]
+id = "send-http"
+action = "ask"
+reason = "외부 전송 (HTTP 로 파일·데이터를 보냄)"
+program = ["curl"]
+tokens = ['^(-[sSkLfgivnNaZ0-9]*[dFT]|--(data|json|form|upload-file))']
+outside = true
+
+[[rule]]
+id = "send-http-wget"
+action = "ask"
+reason = "외부 전송 (HTTP 로 파일·데이터를 보냄)"
+program = ["wget"]
+tokens = ['^--(post|body)-(data|file)']
+outside = true
+
+[[rule]]
+id = "send-copy"
+action = "ask"
+reason = "외부 전송 (다른 컴퓨터로 복사)"
+program = ["scp", "rsync"]
+text = '\s[^\s/:]+:\S*(\s+-\S+)*$'
+
+[[rule]]
+id = "send-ftp"
+action = "ask"
+reason = "외부 전송 (파일 전송 연결)"
+program = ["sftp", "ftp"]
+
+[[rule]]
+id = "send-socket"
+action = "ask"
+reason = "외부 전송 (소켓 연결)"
+program = ["nc", "ncat", "netcat"]
+text = '^(?!.*\s-[A-Za-z]*[zl])(?!.*\s(localhost|127\.0\.0\.1)\s)'
+
+[[rule]]
+id = "send-github"
+action = "ask"
+reason = "외부 전송 (GitHub 에 파일 올림)"
+program = ["gh"]
+args = [["gist", "create"], ["release", "upload"]]
+
+[[rule]]
+id = "send-bucket"
+action = "ask"
+reason = "외부 전송 (클라우드 저장소에 올림)"
+program = ["aws", "gsutil", "gcloud"]
+args = [["s3", "cp"], ["s3", "mv"], ["s3", "sync"], ["cp"], ["mv"], ["rsync"], ["storage", "cp"], ["storage", "mv"], ["storage", "rsync"]]
+text = '\s(s3|gs)://\S*(\s+-.*)?$'
