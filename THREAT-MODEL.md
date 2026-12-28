@@ -3,7 +3,7 @@
 ## 자산
 
 - gate 판정의 신뢰성: 통과가 실제 검사 통과를 뜻함
-- 판정 기준: `gatejigi.toml`, 프로필, 기본 규칙(`templates/defaults/`), CI workflow
+- 판정 기준: `gatejigi.toml`, 프로필, 기본 규칙(`templates/defaults/`), CI workflow, 평가 기준선(`evals/baseline.json`)
 - 대상 프로젝트의 비밀 파일과 자격 증명
 - 대상 프로젝트의 호스트 설정·git hook (setup 이 쓰는 파일)
 - 배포되는 패키지와 스킬 원본
@@ -14,6 +14,7 @@
 - 호스트가 guard hook 에 보내는 도구 호출 입력
 - 에이전트가 읽는 스킬·hook·subagent 파일과 외부에서 들인 스킬
 - 검사 명령의 출력과 증거 파일(`.gatejigi/`)
+- 평가 실행이 남긴 작업 폴더와 결과 파일: 모델이 쓴 파일을 채점기가 실행
 - 명령 인자와 환경 변수
 
 ## 신뢰 경계

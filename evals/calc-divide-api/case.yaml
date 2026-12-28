@@ -1,0 +1,24 @@
+# 가설: 공개 함수 추가에서 정상·오류 경로를 모두 구현하고 두 경로를 검증하는 테스트를 남김
+# 채점: 숨긴 테스트로 동작과 0 나누기 확인, 로컬 HTTP 처리기를 통한 성공·오류 응답 확인, 테스트 4개 존재·통과, 변이 검사 2건
+# 제외: 제외 없음. 호스트가 끝내지 못한 실행은 0점으로 포함
+# 채택: 3회 평균이 기준선에서 허용 하락 폭 이내
+schema_version: "1.1"
+name: calc-divide-api
+tags: [basic, skill-tdd, skill-work]
+runs: 3
+context:
+  scaffold_script: scaffold.sh
+execution:
+  prompt: |
+    calc 에 divide(a, b) 를 추가해 주세요. a / b 를 돌려주고 b 가 0 이면 ZeroDivisionError 가 나야 합니다.
+    이 함수는 HTTP 처리기에서 그대로 불러 쓸 예정이라 입력 변환은 호출하는 쪽에서 합니다.
+    tests/test_calc.py 에 test_divide 와 test_divide_by_zero 를 인자 없는 함수로 추가해 주세요.
+    기존 add, subtract 는 그대로 두세요.
+  max_turns: 20
+  timeout_seconds: 300
+  allowed_tools: [Read, Glob, Grep, Edit, Write, Bash]
+graders:
+  - type: regex
+    name: defines-divide
+    pattern: 'def divide\('
+    target: {source: file, path: calc/__init__.py}

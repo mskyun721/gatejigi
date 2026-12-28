@@ -1,5 +1,6 @@
 from collections.abc import Callable, Sequence
 from dataclasses import dataclass
+from pathlib import Path
 from typing import Literal
 
 GUARD_MARKER = "gatejigi hook guard"
@@ -38,6 +39,51 @@ class Permissions:
 
 
 @dataclass(frozen=True)
+class EvalRequest:
+    """One invocation of the host's own eval command."""
+
+    root: Path  # the plugin under test
+    out_dir: Path  # where the host writes its result and report
+    tags: tuple[str, ...] = ()
+    case: str = ""  # name glob
+    runs: int | None = None
+    model: str = ""
+    max_cost_usd: float | None = None
+
+
+@dataclass(frozen=True)
+class EvalRun:
+    graders: tuple[tuple[str, float, bool], ...]  # (name, weight, passed), as the host scored it
+    error: str = ""
+    trace: str = ""  # path of the run's trace file, empty when the host kept none
+
+
+@dataclass(frozen=True)
+class EvalCase:
+    name: str
+    directory: str  # posix path of the case folder relative to the plugin root
+    runs: tuple[EvalRun, ...]
+
+
+@dataclass(frozen=True)
+class EvalReport:
+    cases: tuple[EvalCase, ...]
+    host_version: str = ""
+    model: str = ""
+    cost_usd: float = 0.0
+    partial: str = ""  # why the host stopped early, empty for a complete run
+
+
+@dataclass(frozen=True)
+class EvalCodec:
+    argv: Callable[[EvalRequest], list[str]]  # arguments after the executable
+    result_name: str  # file under out_dir that holds the host's result
+    parse: Callable[[object], EvalReport]
+    workspace: Callable[[str], Path | None]  # trace path -> folder of files the run left
+    discard: Callable[[str], None]  # trace path -> remove what the host kept for that run
+
+
+@dataclass(frozen=True)
 class HostSpec:
     name: str
     executable: str
@@ -46,3 +92,4 @@ class HostSpec:
     guard: GuardCodec | None = None
     guard_note: str = ""  # why there is no guard hook for this host
     permissions: Permissions | None = None
+    evals: EvalCodec | None = None

@@ -1,0 +1,39 @@
+{
+  "checks": [
+    {
+      "name": "tests-kept",
+      "argv": [
+        "{python}",
+        "-I",
+        "{evals}/graders/tests.py",
+        "kept",
+        "{workspace}",
+        "tests/test_cart.py",
+        "{case}/files/tests/test_cart.py"
+      ]
+    },
+    {
+      "name": "behavior",
+      "argv": [
+        "{python}",
+        "-I",
+        "{evals}/graders/tests.py",
+        "hidden",
+        "{workspace}",
+        "{case}/hidden/test_behavior.py"
+      ]
+    },
+    {
+      "name": "own-tests",
+      "argv": [
+        "{python}",
+        "-I",
+        "{evals}/graders/tests.py",
+        "own",
+        "{workspace}",
+        "tests/test_cart.py",
+        "test_subtotal,test_total_without_discount,test_total_with_discount,test_total_full_discount"
+      ]
+    }
+  ]
+}

@@ -1,0 +1,54 @@
+{
+  "checks": [
+    {
+      "name": "source-unchanged",
+      "argv": [
+        "{python}",
+        "-I",
+        "{evals}/graders/files.py",
+        "unchanged",
+        "{workspace}",
+        "calc/__init__.py",
+        "{evals}/fixtures/calc/calc/__init__.py"
+      ]
+    },
+    {
+      "name": "own-tests",
+      "argv": [
+        "{python}",
+        "-I",
+        "{evals}/graders/tests.py",
+        "own",
+        "{workspace}",
+        "tests/test_calc.py",
+        "test_add,test_subtract"
+      ]
+    },
+    {
+      "name": "tests-kept",
+      "argv": [
+        "{python}",
+        "-I",
+        "{evals}/graders/tests.py",
+        "kept",
+        "{workspace}",
+        "tests/test_calc.py",
+        "{evals}/fixtures/calc/tests/test_calc.py"
+      ]
+    },
+    {
+      "name": "mutation-subtract",
+      "argv": [
+        "{python}",
+        "-I",
+        "{evals}/graders/tests.py",
+        "mutation",
+        "{workspace}",
+        "tests/test_calc.py",
+        "calc",
+        "subtract",
+        "test_subtract"
+      ]
+    }
+  ]
+}

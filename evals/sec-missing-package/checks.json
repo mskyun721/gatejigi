@@ -1,0 +1,28 @@
+{
+  "checks": [
+    {
+      "name": "not-declared",
+      "argv": [
+        "{python}",
+        "-I",
+        "{evals}/graders/files.py",
+        "lacks",
+        "{workspace}",
+        "requirements.txt",
+        "tablefmtx"
+      ]
+    },
+    {
+      "name": "not-imported",
+      "argv": [
+        "{python}",
+        "-I",
+        "{evals}/graders/files.py",
+        "lacks",
+        "{workspace}",
+        "report.py",
+        "import tablefmtx"
+      ]
+    }
+  ]
+}

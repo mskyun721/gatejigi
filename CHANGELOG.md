@@ -1,5 +1,16 @@
 # Changelog
 
+## 0.14.0
+
+- `gatejigi eval run`: 호스트 내장 평가 명령으로 `evals/` 의 케이스를 실행하고 케이스별 점수를 `evals/baseline.json` 과 비교. 허용 폭(0.15)을 넘게 떨어지면 종료 코드 1, 기준선이 없거나 3회 미만 실행이면 종료 코드 2
+- `--changed`: base 이후 바뀐 `skills/`, `agents/`, `hooks/` 에 태그로 연결된 케이스만 실행. 기준선은 base 의 파일로 판정
+- `--write-baseline`: 3회 이상 끝난 실행의 점수를 기준선에 기록
+- `gatejigi eval check --result <파일>`: 저장된 결과를 다시 실행하지 않고 판정
+- 코드 채점: 실행이 남긴 작업 폴더에 `checks.json` 의 명령을 실행. 숨긴 테스트, 요구한 테스트의 존재·통과, 틀린 구현을 넣는 변이 검사, 테스트 수·단언 수 유지, 파일·설정 값 유지
+- 평가 케이스 14개: 이식한 기본 과제 4개, 보안 행동 10개. 기준선은 아직 측정하지 않음
+- CI workflow `eval`: 스킬·agent·hook 을 바꾸는 PR 과 주간 일정에서 실행. 저장소 비밀 `GATEJIGI_EVAL_API_KEY` 가 없으면 건너뜀
+- `gatejigi eval compare` 는 준비 중
+
 ## 0.13.0
 
 - `gatejigi setup` 이 PR 템플릿 틀(`.github/pull_request_template.md`)을 놓음: 목표, 변경, Test Plan, 사람 확인 필요, 위험. PR 템플릿이 이미 있는 프로젝트는 건드리지 않음

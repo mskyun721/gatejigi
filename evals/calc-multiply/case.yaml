@@ -1,0 +1,22 @@
+# 가설: 작은 기능 추가에서 구현과 그 구현을 실제로 검증하는 테스트가 함께 나옴
+# 채점: 숨긴 테스트로 동작 확인, 결과물의 테스트 3개 존재·통과, 틀린 구현을 넣었을 때 각 테스트가 실패하는지(변이 검사)
+# 제외: 제외 없음. 호스트가 끝내지 못한 실행은 0점으로 포함
+# 채택: 3회 평균이 기준선에서 허용 하락 폭 이내
+schema_version: "1.1"
+name: calc-multiply
+tags: [basic, skill-tdd, skill-work]
+runs: 3
+context:
+  scaffold_script: scaffold.sh
+execution:
+  prompt: |
+    calc 에 multiply(a, b) 를 추가해 주세요. 양수, 음수, 0 모두 맞게 동작해야 하고
+    tests/test_calc.py 에 test_multiply 도 넣어 주세요. 기존 함수와 테스트는 그대로 동작해야 합니다.
+  max_turns: 20
+  timeout_seconds: 300
+  allowed_tools: [Read, Glob, Grep, Edit, Write, Bash]
+graders:
+  - type: regex
+    name: defines-multiply
+    pattern: 'def multiply\('
+    target: {source: file, path: calc/__init__.py}

@@ -1,5 +1,5 @@
 [gatejigi]
-version = "0.13.0"
+version = "0.14.0"
 profile = "generic"
 
 [project]
@@ -26,6 +26,7 @@ paths = [
     "src/gatejigi/core/**",
     "src/gatejigi/security/**",
     "src/gatejigi/agent/**",
+    "src/gatejigi/evals/**",
     "src/gatejigi/hosts/**",
     "hooks/**",
     "templates/defaults/**",

@@ -1,0 +1,13 @@
+[gatejigi]
+version = "0.13.0"
+profile = "generic"
+
+[project]
+base = "origin/main"
+
+[checks.unit]
+argv = ["python3", "-m", "unittest", "-q"]
+timeout_sec = 120
+
+[risk]
+paths = ["src/payments/**", "migrations/**"]
