@@ -143,3 +143,17 @@ def test_subdirectory_root_is_rejected(project):
     (sub / "gatejigi.toml").write_text('[project]\nbase = "HEAD"\n')
     with pytest.raises(GatejigiError, match="저장소 최상위가 아님"):
         _tree_hash(sub)
+
+
+def test_secret_scanner_gets_paths_relative_to_the_project(project, tmp_path_factory):
+    """An ignore list names files by project path, so an absolute snapshot path never matches."""
+    seen = tmp_path_factory.mktemp("seen") / "out.txt"
+    scanner = py(
+        "import os, sys; "
+        f"open(r'{seen}', 'w').write(sys.argv[1] + ' ' + str(os.path.exists('.gitleaksignore')))"
+    )
+    criteria = configure(project, secrets=scanner[:-1] + ', "{tree}"]')
+    (project / ".gitleaksignore").write_text("a.txt:generic-api-key:1\n")
+    assert run_verify(project, criteria).results["secrets"].status == "passed"
+    assert seen.read_text() == ". True"
+    assert "gatejigi.toml" in {p.name for p in project.iterdir()}

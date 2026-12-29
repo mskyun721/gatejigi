@@ -39,7 +39,7 @@ gatejigi setup
 - PR 템플릿 틀은 목표, 변경, Test Plan, 사람 확인 필요, 위험 절로 되어 있다. `gatejigi gate` 가 출력한 "사람 확인 필요" 항목을 PR 본문에 옮기는 자리다. 프로젝트에 맞게 고쳐 쓴다. `--no-ci` 를 주면 함께 생략된다.
 - 옵션: `--profile <이름>`, `--host <이름>`, `--no-ci`, `--no-hooks`, `--no-guard`, `--yes`.
 
-적용 후 상태는 `gatejigi doctor` 로 점검한다.
+적용 후 상태는 `gatejigi doctor` 로 점검한다. 프로젝트의 `.gitignore` 가 설치한 파일을 제외하면 `git-ignored` 로 알려 준다.
 
 ## 검사와 판정
 
@@ -328,6 +328,8 @@ gatejigi verify --write-baseline   # 스캐너가 지금 찾은 지적을 기준
 ### 비밀 스캐너
 
 비밀 스캔은 [gitleaks](https://github.com/gitleaks/gitleaks) 를 쓴다. 로컬에는 직접 설치한다(macOS: `brew install gitleaks`). CI workflow 는 고정된 버전을 체크섬 확인 후 설치한다.
+
+잘못 잡힌 항목은 `.gitleaksignore` 에 `<경로>:<규칙>:<줄>` 로 적는다. 이 파일의 변경은 "사람 확인 필요" 다.
 
 ## guard hook
 

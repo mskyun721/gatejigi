@@ -5,20 +5,21 @@ profile = "{{profile}}"
 [project]
 base = "origin/main"
 
+# 프로젝트가 쓰는 lint task 로 맞출 것 (예: "ktlintCheck"). 없는 task 를 적으면 검사가 실패함.
 [checks.static]
-argv = ["./gradlew", "ktlintCheck", "detekt"]
+argv = ["./gradlew", "detekt"]
 timeout_sec = 300
 
 [checks.unit]
 argv = ["./gradlew", "test"]
-timeout_sec = 300
+timeout_sec = 1200
 
 # fix 작업의 회귀 증명. base 에 추가·변경된 테스트 파일만 얹어 실행했을 때 실패하고
 # 현재 트리에서 통과해야 함. argv 에 "{tests}" 를 넣으면 그 테스트 파일 경로들로 바뀜.
 [checks.regression]
 argv = ["./gradlew", "test"]
 build_argv = ["./gradlew", "testClasses"]
-timeout_sec = 600
+timeout_sec = 1200
 
 # 자리에 넣을 명령이 준비되면 주석을 풀어 사용. 정의한 검사는 모두 필수가 됨.
 # [checks.structure]

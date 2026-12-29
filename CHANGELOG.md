@@ -1,5 +1,11 @@
 # Changelog
 
+## 0.23.1
+
+- `gatejigi verify`: 비밀 스캔이 `.gitleaksignore` 를 적용하지 않던 오류 수정. 임시 폴더의 절대 경로로 스캔해 목록의 경로와 맞지 않았음
+- `gatejigi doctor`: 설치한 파일이 `.gitignore` 때문에 커밋되지 않으면 `git-ignored` 경고
+- `kotlin-gradle` 프로필: 정적 검사 기본값을 `detekt` 하나로 변경, 테스트 제한 시간을 1200초로 연장. 이미 적용한 프로젝트의 `gatejigi.toml` 은 그대로
+
 ## 0.23.0
 
 - guard 규칙의 `action = "observe"`: 막지 않고 걸린 사실만 기록. 새 규칙을 적용하기 전에 잘못 걸리는 횟수를 확인하는 용도
