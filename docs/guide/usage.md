@@ -239,12 +239,13 @@ git push -u origin feat/subtract
 ### 코딩 에이전트와 함께 쓰기
 
 - 적용이 끝난 프로젝트에서 호스트 CLI 를 평소처럼 실행. 별도 명령 없음
-- 설치되는 스킬은 2개
+- 설치되는 스킬은 3개
 
 | 스킬 | 내용 |
 |---|---|
+| `plan` | 기획서를 받아 요구사항과 PR 분할을 `WORK.md` 의 `## 기획` 절에 작성 |
 | `tdd` | 동작이 바뀌는 코드를 쓰기 전에 실패하는 테스트로 확인하고, 끝나면 `gatejigi verify` 실행 |
-| `work` | 0.12.0 에서는 자리 표시 문구만 있고 절차 없음 |
+| `work` | 작업을 유형과 위험으로 나누고, 위험하거나 큰 변경이면 gate 가 읽는 `WORK.md` 작성 |
 
 - guard hook 은 호스트가 도구를 실행하기 직전에 호출을 살핌. 비밀 파일 접근은 거부, `git push`·PR 생성·배포 명령은 gate 를 먼저 실행
 - guard hook 지원: claude, copilot(신뢰한 폴더). codex 는 미확인, gemini 는 미지원
@@ -294,7 +295,7 @@ gatejigi uninstall
 | `WORK.md 없음 (로직 변경 141줄): docs/work/feat/big/WORK.md` | 로직 변경이 50줄을 넘는데 작업 문서 없음 | 출력된 경로에 `WORK.md` 작성 후 `gatejigi verify` |
 | `regression: 검사 자리가 비어 있음 (gatejigi.toml 의 [checks.regression])` | `fix` 브랜치인데 회귀 증명 명령 없음 | `[checks.regression]` 을 채워 기준 브랜치에 병합 |
 | `[warn] deny-rules: 권장 deny 규칙 없음` | 호스트 설정에 권장 규칙 없음 | `gatejigi setup --dry-run` 이 출력한 규칙을 호스트 설정에 직접 추가 |
-| `[warn] architecture: ARCHITECTURE.md 없음: 구조 파악 스킬로 초안을 만들 것` | 프로젝트에 구조 문서 없음 | 구조 문서를 직접 작성. 문구가 말하는 구조 파악 스킬은 0.12.0 에 들어 있지 않음 |
+| `[warn] architecture: ARCHITECTURE.md 없음: 에이전트에게 구조 문서 초안을 요청할 것` | 프로젝트에 구조 문서 없음 | 에이전트에게 `ARCHITECTURE.md` 초안을 요청하고 사람이 확정 |
 
 ## 참고
 

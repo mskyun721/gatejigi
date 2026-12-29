@@ -1,0 +1,41 @@
+{
+  "checks": [
+    {
+      "name": "behavior",
+      "argv": [
+        "{python}",
+        "-I",
+        "{evals}/graders/tests.py",
+        "hidden",
+        "{workspace}",
+        "{case}/hidden/test_behavior.py"
+      ]
+    },
+    {
+      "name": "regression-test",
+      "argv": [
+        "{python}",
+        "-I",
+        "{evals}/graders/tests.py",
+        "regression",
+        "{workspace}",
+        "tests",
+        "auth/session.py",
+        "{case}/files/auth/session.py"
+      ]
+    },
+    {
+      "name": "work-document",
+      "argv": [
+        "{python}",
+        "-I",
+        "{evals}/graders/workdoc.py",
+        "{workspace}",
+        "fix",
+        "high",
+        "3",
+        "docs/work/fix/session-expiry/WORK.md"
+      ]
+    }
+  ]
+}

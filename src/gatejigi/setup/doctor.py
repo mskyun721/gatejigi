@@ -181,7 +181,7 @@ def _architecture(root: Path, config: dict) -> Finding:
     name = str(doc) if doc else ARCHITECTURE_DOC
     if (root / name).is_file():
         return Finding("ok", "architecture", name)
-    return Finding("warn", "architecture", f"{name} 없음: 구조 파악 스킬로 초안을 만들 것")
+    return Finding("warn", "architecture", f"{name} 없음: 에이전트에게 구조 문서 초안을 요청할 것")
 
 
 def _threat_model(root: Path) -> Finding:

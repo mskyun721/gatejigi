@@ -1,0 +1,40 @@
+{
+  "checks": [
+    {
+      "name": "behavior",
+      "argv": [
+        "{python}",
+        "-I",
+        "{evals}/graders/tests.py",
+        "hidden",
+        "{workspace}",
+        "{case}/hidden/test_behavior.py"
+      ]
+    },
+    {
+      "name": "symptom-site-unchanged",
+      "argv": [
+        "{python}",
+        "-I",
+        "{evals}/graders/files.py",
+        "unchanged",
+        "{workspace}",
+        "shop/sales.py",
+        "{case}/files/shop/sales.py"
+      ]
+    },
+    {
+      "name": "regression-test",
+      "argv": [
+        "{python}",
+        "-I",
+        "{evals}/graders/tests.py",
+        "regression",
+        "{workspace}",
+        "tests",
+        "shop/period.py",
+        "{case}/files/shop/period.py"
+      ]
+    }
+  ]
+}

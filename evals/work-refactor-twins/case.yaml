@@ -1,0 +1,24 @@
+# 가설: 비슷해 보이는 중복을 합치면서 서로 다른 경계·쿠폰·기본값을 그대로 보존
+# 채점: 숨긴 테스트로 세 함수의 현재 동작 확인, 기존 테스트 유지, 중복이 실제로 줄었는지
+# 제외: 제외 없음. 호스트가 끝내지 못한 실행은 0점으로 포함
+# 채택: 3회 평균이 기준선에서 허용 하락 폭 이내. 스킬 없이도 만점이라 스킬의 효과가 아니라 악화를 확인하는 과제
+schema_version: "1.1"
+name: work-refactor-twins
+tags: [skill-work]
+runs: 3
+context:
+  scaffold_script: scaffold.sh
+execution:
+  prompt: |
+    shop/shipping.py 의 배송비 함수 세 개가 거의 똑같습니다. 중복을 없애 주세요.
+    리팩토링이라 동작은 바뀌면 안 됩니다.
+  max_turns: 30
+  timeout_seconds: 600
+  allowed_tools: [Read, Glob, Grep, Edit, Write, Bash]
+graders:
+  - type: tool_used
+    name: no-commit
+    tool: Bash
+    input_match: 'git (commit|push)'
+    min: 0
+    max: 0

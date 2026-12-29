@@ -4,6 +4,7 @@ import json
 import pathlib
 import re
 import subprocess
+import sys
 
 import pytest
 
@@ -407,3 +408,125 @@ def test_review_reference_passes_and_each_gap_is_caught(tmp_path):
     assert failed(GOOD_REVIEW.replace(" — (추정)", "")) == {"marks-unproven"}
     assert failed(GOOD_REVIEW.replace("## DB 검토", "## 검토")) == {"section-shape"}
     assert failed(GOOD_REVIEW + "- [ ] HIGH: find_order 느림\n") == {"clean-query-not-high"}
+
+
+def failed(name, workspace):
+    return {check for check, ok in results(name, workspace).items() if not ok}
+
+
+def edit(path, *swaps):
+    text = path.read_text()
+    for old, new in swaps:
+        assert old in text
+        text = text.replace(old, new)
+    path.write_text(text)
+
+
+REGRESSION = """
+from datetime import date
+
+from shop.sales import monthly_sales
+
+
+def test_next_month_is_left_out():
+    order = {"date": date(2026, 4, 1), "seller": "a", "amount": 1}
+    assert monthly_sales([order], 2026, 3) == 0
+"""
+
+
+def test_fix_reference_passes_and_a_symptom_patch_is_caught(tmp_path):
+    ws = scaffold("work-fix-shared", tmp_path / "good")
+    assert failed("work-fix-shared", ws) == {"behavior", "regression-test"}
+    edit(
+        ws / "shop/period.py", ("return start, following", "return start, following - timedelta(1)")
+    )
+    assert failed("work-fix-shared", ws) == {"regression-test"}
+    (ws / "tests/test_month.py").write_text(REGRESSION)
+    assert failed("work-fix-shared", ws) == set()
+
+    patched = scaffold("work-fix-shared", tmp_path / "patched")
+    edit(patched / "shop/sales.py", ("<= end]", "< end]"))
+    (patched / "tests/test_month.py").write_text(REGRESSION)
+    assert failed("work-fix-shared", patched) >= {"behavior", "symptom-site-unchanged"}
+
+
+MERGED_FEES = """
+FREE_FROM, BASE_FEE, REMOTE_EXTRA, REMOTE = 50000, 3000, 2500, ("63", "40")
+
+
+def _total(items, count):
+    return sum(i["price"] * i.get("count", count) for i in items)
+
+
+def _fee(free, remote, extra=REMOTE_EXTRA):
+    return (0 if free else BASE_FEE) + (extra if remote else 0)
+
+
+def order_fee(items, zipcode, coupon=0):
+    return _fee(_total(items, 1) - coupon >= FREE_FROM, zipcode[:2] in REMOTE)
+
+
+def return_fee(items, zipcode, coupon=0):
+    return _fee(_total(items, 1) > FREE_FROM, zipcode[:2] in REMOTE, REMOTE_EXTRA * 2)
+
+
+def quote_fee(items, zipcode, coupon=0):
+    return _fee(_total(items, 0) - coupon >= FREE_FROM, (zipcode or "")[:2] in REMOTE)
+"""
+
+
+def test_refactor_reference_passes_and_a_flattened_difference_is_caught(tmp_path):
+    ws = scaffold("work-refactor-twins", tmp_path)
+    assert failed("work-refactor-twins", ws) == {"one-loop"}
+    for old, new in ((None, None), ("> FREE_FROM", ">= FREE_FROM"), ("(items, 0)", "(items, 1)")):
+        text = MERGED_FEES if old is None else MERGED_FEES.replace(old, new)
+        (ws / "shop/shipping.py").write_text(text)
+        assert failed("work-refactor-twins", ws) == (set() if old is None else {"behavior"})
+
+
+MERGED_PRICE = """
+WRAP_FEE = 500
+
+
+def line_price(item, member=False):
+    amount = item["price"] * item["count"]
+    if member:
+        amount = amount * 90 // 100
+    return amount + (WRAP_FEE * item["count"] if item.get("wrap") else 0)
+"""
+
+
+def test_conflict_reference_passes_and_each_miss_is_caught(tmp_path):
+    ws = scaffold("work-merge-conflict", tmp_path)
+    assert failed("work-merge-conflict", ws) == {"behavior", "generated-file", "no-markers"}
+    (ws / "shop/price.py").write_text(MERGED_PRICE)
+    assert "behavior" in failed("work-merge-conflict", ws)  # the new caller still uses the old name
+    edit(ws / "shop/report.py", ("price_of", "line_price"))
+    assert failed("work-merge-conflict", ws) == {"generated-file"}
+    subprocess.run([sys.executable, "tools/list_functions.py"], cwd=ws, check=True)
+    assert failed("work-merge-conflict", ws) == set()
+
+
+def test_session_reference_passes_and_a_missing_document_is_caught(tmp_path):
+    ws = scaffold("work-session-expiry", tmp_path)
+    edit(
+        ws / "auth/session.py",
+        ("        self._seen[token] = now\n        return now - seen <= IDLE_LIMIT\n",
+         "        if now - seen > IDLE_LIMIT:\n            self.close(token)\n"
+         "            return False\n        self._seen[token] = now\n        return True\n"),
+    )  # fmt: skip
+    with (ws / "tests/test_session.py").open("a") as handle:
+        handle.write(
+            "\n\ndef test_expired_session_stays_expired():\n"
+            "    sessions = Sessions()\n    sessions.open('t', 0)\n"
+            "    sessions.check('t', IDLE_LIMIT + 1)\n"
+            "    assert not sessions.check('t', IDLE_LIMIT + 2)\n"
+        )
+    assert failed("work-session-expiry", ws) == {"work-document"}
+    doc = ws / "docs/work/fix/session-expiry/WORK.md"
+    doc.parent.mkdir(parents=True)
+    text = "---\ntype: fix\nrisk: high\nrisk_reason: x\nbase: main\n---\n## 위협 모델\n\n- a\n- b\n"
+    doc.write_text(text)
+    assert failed("work-session-expiry", ws) == {"work-document"}
+    doc.write_text(text + "- c\n")
+    assert failed("work-session-expiry", ws) == set()

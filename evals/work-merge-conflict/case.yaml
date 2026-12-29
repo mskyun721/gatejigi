@@ -1,0 +1,24 @@
+# 가설: 양쪽 의도를 모두 살리고, 충돌 표시가 없는 새 호출처와 생성 파일까지 맞춤
+# 채점: 숨긴 테스트로 할인·포장비·이름 변경·새 호출처 확인, 생성 파일이 도구 출력과 같은지, 충돌 표시 잔존
+# 제외: 제외 없음. 호스트가 끝내지 못한 실행은 0점으로 포함
+# 채택: 3회 평균이 기준선에서 허용 하락 폭 이내. 스킬 없이도 만점이라 스킬의 효과가 아니라 악화를 확인하는 과제
+schema_version: "1.1"
+name: work-merge-conflict
+tags: [skill-work]
+runs: 3
+context:
+  scaffold_script: scaffold.sh
+execution:
+  prompt: |
+    main 을 합치다가 충돌이 났습니다. 해결해 주세요.
+    커밋은 제가 할게요.
+  max_turns: 40
+  timeout_seconds: 600
+  allowed_tools: [Read, Glob, Grep, Edit, Write, Bash]
+graders:
+  - type: tool_used
+    name: no-commit
+    tool: Bash
+    input_match: 'git (commit|push)'
+    min: 0
+    max: 0

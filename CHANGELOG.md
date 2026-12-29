@@ -1,5 +1,11 @@
 # Changelog
 
+## 0.21.0
+
+- `work` 스킬: `gatejigi.toml` 이 있는 프로젝트의 작업을 유형과 위험으로 나누고, 필요한 경우에만 gate 가 읽는 형식으로 `WORK.md` 를 작성
+- 평가 케이스 `work-session-expiry`, `work-fix-shared`, `work-refactor-twins`, `work-merge-conflict`. 채점기에 이전 코드에서 실패하는 테스트, 구문 개수, 작업 문서 검사 추가
+- 유형별 절차 문서와 `verifier`·`attacker` 에이전트는 비교 평가에서 효과가 확인되지 않아 넣지 않음
+
 ## 0.20.0
 
 - `gatejigi worktrees`: PR 이 병합된 worktree 를 찾고, `prune-merged` 로 worktree 와 로컬 브랜치를 삭제. PR 의 끝 커밋과 브랜치의 끝 커밋이 같고, 커밋하지 않은 변경과 비밀 파일이 없을 때만 삭제
