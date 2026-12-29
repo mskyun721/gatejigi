@@ -52,3 +52,11 @@ def test_unknown_values_are_rejected(bad):
     lines = [bad if line.startswith(key + ":") else line for line in DOC.splitlines()]
     with pytest.raises(GatejigiError, match=key):
         parse_workdoc("\n".join(lines))
+
+
+def test_escaped_from_names_a_work_and_only_on_a_fix():
+    named = DOC.replace("base:", "escaped_from: feat/list\nbase:")
+    assert parse_workdoc(named).escaped_from == "feat/list"
+    for bad in (named.replace("feat/list", "list"), named.replace("type: fix", "type: feat")):
+        with pytest.raises(GatejigiError, match="escaped_from"):
+            parse_workdoc(bad)

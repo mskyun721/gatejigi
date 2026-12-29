@@ -44,7 +44,8 @@ def test_verify_then_gate_pass_end_to_end(repo, capsys):
     assert "[passed] unit" in out and "[passed] conflicts" in out
     assert main(["gate", "--root", str(repo)]) == 0
     assert capsys.readouterr().out.splitlines()[0] == "gate: 통과"
-    assert len((repo / ".gatejigi/runs.jsonl").read_text().splitlines()) == 1
+    runs = [json.loads(x) for x in (repo / ".gatejigi/runs.jsonl").read_text().splitlines()]
+    assert [run.get("gate") for run in runs] == [None, "passed"]
 
 
 def test_gate_without_verify_exits_1_and_tells_what_to_run(repo, capsys):

@@ -156,6 +156,7 @@ type: fix
 risk: low            # low | high
 risk_reason:         # high 일 때 필수
 base: origin/main
+escaped_from:        # fix 에서만. 이 결함을 놓친 이전 작업, 예: feat/order-list
 ---
 ## 목표
 ## 범위 / 비범위
@@ -331,7 +332,7 @@ gatejigi verify --write-baseline   # 스캐너가 지금 찾은 지적을 기준
 
 - 해당하지 않는 호출에는 관여하지 않는다. 호스트의 권한 설정이 그대로 적용된다.
 - 판별하지 못하거나 `gatejigi` 를 실행할 수 없으면 허용하지 않고 거부한다. `gatejigi` 를 지우기 전에 `gatejigi uninstall` 로 hook 을 먼저 제거한다.
-- `.claude/settings.json` 이 이미 있으면 `hooks/hooks.json` 의 `PreToolUse` 항목을 직접 옮겨 적는다. Claude Code 플러그인으로 설치하면 hook 이 함께 등록된다.
+- `.claude/settings.json` 이 이미 있으면 `hooks/hooks.json` 의 항목을 직접 옮겨 적는다. Claude Code 플러그인으로 설치하면 hook 이 함께 등록된다.
 - Copilot CLI 는 같은 `.claude/settings.json` 을 읽는다. 신뢰한 폴더에서만 프로젝트 hook 을 실행하므로 폴더를 신뢰하거나 `copilot --trust-folder` 로 실행한다.
 - hook 이 제한 시간(60초)을 넘기면 호스트는 호출을 막지 않고 자신의 권한 흐름으로 넘긴다.
 - `curl`·`wget` 의 주소가 모두 이 컴퓨터(`localhost`, `127.0.0.1` 등)면 외부 전송으로 보지 않는다. 스크립트 안의 전송과 `ssh` 로 넘기는 파이프는 판별하지 못하므로 호스트의 sandbox 나 네트워크 허용 목록을 함께 쓴다.
@@ -492,6 +493,40 @@ uv run gatejigi eval compare --drop skills/plan/SKILL.md:9    # 이 줄을 뺐�
 - 같은 저장소 브랜치의 PR 은 hook 과 케이스 파일을 바꿀 수 있으므로 평가 단계의 키에 닿을 수 있다. 쓰기 권한을 가진 사람만 브랜치를 만들 수 있게 둔다.
 - 기준선을 측정해 올리기 전에는 CI 판정이 "미완"(실패)으로 나온다.
 
+## 사용량과 지표
+
+호스트의 턴, subagent, 세션이 끝날 때 `gatejigi hook usage` 가 응답마다 모델과 토큰 수를 `.gatejigi/usage.jsonl` 에 적는다. 따로 부를 명령은 없다. 프롬프트, 소스, 도구 출력은 읽거나 적지 않는다.
+
+```bash
+gatejigi usage --since 2026-01-01 --by work    # work, model, agent
+gatejigi report --since 2026-01-01             # 기본: 7일 전부터
+```
+
+- 응답 ID 로 한 번만 세므로 hook 이 여러 번 실행되거나 세션을 이어서 하거나 갈라도 합계가 늘지 않는다.
+- 작업은 응답 시점의 브랜치로 정한다. 세션을 다른 폴더에서 열고 worktree 를 고치면 그 폴더의 브랜치로 기록된다.
+- 사용량을 읽지 못하면 0 이 아니라 `null` 과 사유를 적고, 합계에 없는 건수를 출력한다. 기록에 실패해도 작업을 막지 않는다.
+- 비용은 공개 API 단가로 환산한 추정값이며 구독 청구액이 아니다. 시간에는 사람을 기다린 시간이 들어 있다.
+- `.gatejigi/` 를 git ignore 에 넣은 저장소에만 기록한다. 연결된 worktree 의 기록은 주 worktree 에 모으고, 그곳에 쓸 수 없으면 현재 worktree 에 둔다.
+- 창을 강제로 닫으면 진행 중이던 턴은 빠질 수 있다. 같은 세션을 이어서 하면 다음 턴에 채워진다.
+- `.claude/settings.json` 이 이미 있던 프로젝트는 `hooks/hooks.json` 의 `Stop`, `SubagentStop`, `SessionEnd` 항목을 직접 추가한다. `gatejigi doctor` 가 빠졌는지 알려 준다.
+
+| 호스트 | 사용량 기록 |
+|---|---|
+| claude | 지원 |
+| codex, gemini, copilot | 미지원 |
+
+`report` 의 지표:
+
+| 지표 | 뜻 |
+|---|---|
+| 첫 시도 통과율 | 작업의 첫 전체 `verify` 가 모두 통과한 비율. `--only` 실행과 도구가 없어 실행하지 못한 검사가 있는 실행은 제외 |
+| gate 실패 후 재실행 | gate 가 실패한 뒤 같은 작업에서 다시 실행한 횟수 |
+| 약화 신호 | 테스트·보안 통제·설정이 약해졌다는 신호. 작업마다 한 번에 가장 많이 나온 수 |
+| 놓친 결함 | `WORK.md` 에 `escaped_from` 을 적은 `fix` 작업 |
+| 작업당 토큰 | 작업 유형별 중앙값 |
+
+- 사용량 외의 기록은 `verify`, `gate`, push 전 판정이 `.gatejigi/runs.jsonl` 에 남긴다. 이 컴퓨터에서 실행한 것만 집계한다.
+
 ## 되돌리기
 
 ```bash
@@ -507,15 +542,15 @@ gatejigi uninstall
 | `gatejigi setup` | 대상 프로젝트에 설정·스킬·hook·CI 를 적용 | 사용 가능 |
 | `gatejigi doctor` | 설치 상태와 부족한 도구를 점검 | 사용 가능 |
 | `gatejigi uninstall` | setup 이 쓴 관리 파일을 제거 | 사용 가능 |
-| `gatejigi hook` | git hook, CI, 호스트 guard hook 이 부르는 진입점 | 사용 가능 |
+| `gatejigi hook` | git hook, CI, 호스트 hook 이 부르는 진입점 | 사용 가능 |
 | `gatejigi update` | 관리 파일을 새 버전으로 갱신 | 준비 중 |
 | `gatejigi verify` | 검사를 실행하고 증거를 기록 | 사용 가능 |
 | `gatejigi gate` | 증거로 통과 여부를 판정 | 사용 가능 |
 | `gatejigi run` | CLI 호스트 없이 모델 API 로 작업을 실행 | 사용 가능 |
 | `gatejigi skill` | 스킬 점검과 외부 스킬 기록 확인 | 사용 가능 |
 | `gatejigi eval` | 평가 케이스 실행과 기준선 대비 회귀 판정 | 사용 가능 |
-| `gatejigi usage` | 토큰·비용 사용량 조회 | 준비 중 |
-| `gatejigi report` | 주간 지표 보고 | 준비 중 |
+| `gatejigi usage` | 토큰·비용 사용량 조회 | 사용 가능 |
+| `gatejigi report` | 주간 지표 보고 | 사용 가능 |
 | `gatejigi worktrees` | 병합된 worktree 정리 | 준비 중 |
 
 준비 중인 명령은 안내를 출력하고 종료 코드 2 로 끝난다.

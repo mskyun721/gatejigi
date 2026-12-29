@@ -66,6 +66,7 @@ class GateResult:
     acks: tuple[str, ...]
     warnings: tuple[str, ...]
     incomplete: tuple[str, ...] = ()  # required checks that could not run: nothing to judge by
+    signals: int = 0  # how many of the acks say a test, control or setting got weaker
 
     @property
     def passed(self) -> bool:
@@ -329,8 +330,9 @@ def evaluate(
 
     for path in matching(criteria.config.criteria_paths, paths):
         acks.append(f"판정 기준·CI 파일 변경: {path}")
+    signals: list[str] = []
     if since:
-        acks += find_test_weakening(root, since, tree, paths, criteria.config.patterns)
+        signals += find_test_weakening(root, since, tree, paths, criteria.config.patterns)
         # Prose is not code: a pattern quoted in a document is not a control. Skills are prose
         # that an agent runs, so they stay in.
         code = [
@@ -338,10 +340,10 @@ def evaluate(
             for path in paths
             if _is_logic(path) or any(match_path(g, path) for g in criteria.config.vet_paths)
         ]
-        acks += find_security_weakening(
+        signals += find_security_weakening(
             root, since, tree, code, criteria.config.patterns, criteria.config.security
         )
-        acks += find_silent_failures(root, since, tree, code, criteria.config.patterns)
+        signals += find_silent_failures(root, since, tree, code, criteria.config.patterns)
         dep_failures, dep_acks = find_dependency_issues(
             root, since, tree, paths, criteria.config.dependencies
         )
@@ -350,7 +352,8 @@ def evaluate(
     if criteria.source == "base":
         current = read_worktree_config(root)
         if current is not None:
-            acks += find_config_weakening(criteria.config, current[0])
+            signals += find_config_weakening(criteria.config, current[0])
+    acks += signals
 
     key = work_key(branch)
     if since and untested and not tests and not (key and key[0] == "chore"):
@@ -397,5 +400,9 @@ def evaluate(
         )
 
     return GateResult(
-        tuple(failures), tuple(dict.fromkeys(acks)), tuple(warnings), tuple(incomplete)
+        tuple(failures),
+        tuple(dict.fromkeys(acks)),
+        tuple(warnings),
+        tuple(incomplete),
+        len(set(signals)),
     )

@@ -107,6 +107,27 @@ def _guard(root: Path, which: Callable[[str], str | None]) -> Finding:
     return Finding("ok", "guard", ", ".join(supported))
 
 
+def _usage(root: Path, which: Callable[[str], str | None]) -> list[Finding]:
+    """Whether token usage gets recorded. An older settings file has the guard hook alone."""
+    found = []
+    for name in detect_hosts(which):
+        spec = HOSTS[name]
+        if not (spec.usage and spec.guard):
+            continue
+        paths = [root / rel for rel in (spec.guard.settings, *spec.guard.also)]
+        texts = [p.read_text("utf-8", "replace") for p in paths if p.is_file()]
+        if any(spec.usage.registered(text) for text in texts):
+            found.append(Finding("ok", "usage", name))
+        else:
+            message = (
+                f"usage hook 등록 안 됨: {spec.guard.source} 의 항목을 "
+                f"{spec.guard.settings} 에 추가"
+                " (플러그인으로 쓰면 무시)"
+            )
+            found.append(Finding("warn", "usage", message))
+    return found
+
+
 def _permissions(
     root: Path, which: Callable[[str], str | None], home: Path | None
 ) -> list[Finding]:
@@ -197,6 +218,7 @@ def run_doctor(
     findings.append(_git_hooks(root))
     findings.append(_hosts(which))
     findings.append(_guard(root, which))
+    findings.extend(_usage(root, which))
     findings.extend(_permissions(root, which, home))
     findings.append(_tools(config, which))
     findings.append(_scanner(which))

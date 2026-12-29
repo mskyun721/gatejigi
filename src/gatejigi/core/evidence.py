@@ -3,6 +3,7 @@ from dataclasses import dataclass, field
 from pathlib import Path
 
 from gatejigi.core.git import STATE_DIR
+from gatejigi.core.history import append_history
 from gatejigi.core.paths import safe_dest
 from gatejigi.errors import GatejigiError
 
@@ -126,15 +127,32 @@ def read_evidence(root: Path, tree: str) -> Evidence | None:
         ) from exc
 
 
-def append_run(root: Path, evidence: Evidence, work_key: str | None, at: str) -> None:
-    """One line per verify run; the source for usage metrics."""
-    path = safe_dest(root, f"{STATE_DIR}/{RUNS_NAME}")
-    path.parent.mkdir(parents=True, exist_ok=True)
-    line = {
-        "at": at,
-        "work": work_key,
-        "tree": evidence.tree,
-        "checks": {name: r.status for name, r in sorted(evidence.results.items())},
-    }
-    with path.open("a", encoding="utf-8") as handle:
-        handle.write(json.dumps(line, ensure_ascii=False) + "\n")
+def _append(root: Path, line: dict) -> None:
+    append_history(root, RUNS_NAME, json.dumps(line, ensure_ascii=False) + "\n")
+
+
+def append_run(
+    root: Path, evidence: Evidence, work_key: str | None, at: str, partial: bool = False
+) -> None:
+    """One line per verify run; the source for the report's figures."""
+    rules: dict[str, int] = {}
+    for result in evidence.results.values():
+        for finding in result.findings:
+            if finding.state == "new":
+                rules[finding.rule] = rules.get(finding.rule, 0) + 1
+    _append(
+        root,
+        {
+            "at": at,
+            "work": work_key,
+            "tree": evidence.tree,
+            "partial": partial,
+            "checks": {name: r.status for name, r in sorted(evidence.results.items())},
+            "rules": dict(sorted(rules.items())),
+        },
+    )
+
+
+def append_gate(root: Path, verdict: str, signals: int, work_key: str | None, at: str) -> None:
+    """One line per gate run."""
+    _append(root, {"at": at, "work": work_key, "gate": verdict, "signals": signals})

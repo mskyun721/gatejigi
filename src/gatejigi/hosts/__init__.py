@@ -29,3 +29,7 @@ def guard_hosts() -> tuple[str, ...]:
 
 def eval_hosts() -> tuple[str, ...]:
     return tuple(name for name, spec in HOSTS.items() if spec.evals)
+
+
+def usage_hosts() -> tuple[str, ...]:
+    return tuple(name for name, spec in HOSTS.items() if spec.usage)

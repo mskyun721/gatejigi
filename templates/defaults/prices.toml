@@ -1,6 +1,6 @@
 # `gatejigi run` 의 비용 추정에 쓰는 모델 단가. 단위: 100만 토큰당 달러.
 # 출처: https://platform.claude.com/docs/en/about-claude/pricing (2026-12-27 확인)
-# cache_write 는 5분 캐시 단가. 단가가 바뀌면 이 파일과 확인 날짜를 함께 고침.
+# cache_write 는 5분 캐시 단가. 1시간 캐시는 input 의 2배로 계산. 단가가 바뀌면 이 파일과 확인 날짜를 함께 고침.
 
 [models.claude-fable-5-2]
 input = 8.0

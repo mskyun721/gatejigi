@@ -1,5 +1,14 @@
 # Changelog
 
+## 0.19.0
+
+- 사용량 hook(`gatejigi hook usage`): 턴, subagent, 세션이 끝날 때 응답별 모델과 토큰 수를 `.gatejigi/usage.jsonl` 에 기록. 본문은 기록하지 않음. `gatejigi run` 의 실행도 같은 파일에 기록
+- `gatejigi usage`: 작업·모델·에이전트별 토큰, 시간, 추정 비용
+- `gatejigi report`: 첫 시도 통과율, gate 실패 후 재실행, 약화 신호, 검사·규칙별 실패, 놓친 결함, 작업 유형별 토큰 중앙값
+- `gate` 와 push 전 판정도 `.gatejigi/runs.jsonl` 에 기록. 연결된 worktree 의 기록은 주 worktree 에 모아 worktree 를 지워도 남음
+- `WORK.md` front-matter 의 `escaped_from`: 결함을 놓친 이전 작업을 `fix` 에 표시
+- `doctor` 가 usage hook 등록 여부를 점검. 이미 적용한 프로젝트는 `hooks/hooks.json` 의 `Stop`, `SubagentStop`, `SessionEnd` 항목을 호스트 설정에 직접 추가
+
 ## 0.18.0
 
 - `gatejigi.toml` 의 `[db]`: 지정한 경로가 바뀔 때만 DB 검사와 `WORK.md` 의 `## DB 검토` 절을 요구. 바뀌지 않으면 실행하지도 요구하지도 않음

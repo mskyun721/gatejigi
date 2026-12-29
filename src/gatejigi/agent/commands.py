@@ -13,11 +13,12 @@ from gatejigi import __version__
 from gatejigi.agent.loop import Provider, Reply, RunResult, ToolCall, run_loop
 from gatejigi.agent.prices import load_prices, request_cost
 from gatejigi.agent.tools import Toolbox, ToolResult
-from gatejigi.core.git import STATE_DIR
+from gatejigi.core.git import STATE_DIR, current_branch, git
 from gatejigi.core.paths import safe_dest
 from gatejigi.errors import GatejigiError
 from gatejigi.hosts import HOSTS
 from gatejigi.hosts.anthropic_api import DEFAULT_MODEL, AnthropicProvider
+from gatejigi.usage.log import append
 
 PROVIDERS = {"anthropic": AnthropicProvider}
 EFFORTS = ("low", "medium", "high", "xhigh", "max")
@@ -119,6 +120,32 @@ def _on_call(call: ToolCall, outcome: ToolResult) -> None:
     print(f"  {mark} {call.name} {_shown(call)}".rstrip(), file=sys.stderr)
 
 
+def _log_usage(root: Path, started: datetime, model: str, result: RunResult) -> None:
+    """Put the run next to the hosts' sessions, so `gatejigi usage` counts both."""
+    usage = result.usage
+    stamp = started.strftime("%Y%m%dT%H%M%S%fZ")
+    line = {
+        "id": f"run:{stamp}",
+        "at": started.isoformat(timespec="seconds"),
+        "session": f"run:{stamp}",
+        "run": "",
+        "agent": "gatejigi run",
+        "model": result.models[-1] if result.models else model,
+        "branch": "",
+        "input": usage.get("input_tokens"),
+        "output": usage.get("output_tokens"),
+        "cache_read": usage.get("cache_read_input_tokens"),
+        "cache_write": usage.get("cache_creation_input_tokens"),
+        "cache_write_1h": None,
+        "cost_usd": result.cost_usd,
+    }
+    try:
+        top = Path(git(root, "rev-parse", "--show-toplevel"))
+        append(top, [{**line, "branch": current_branch(top) or ""}])
+    except (GatejigiError, OSError) as exc:
+        print(f"경고: 사용량 기록을 남기지 못함: {exc}", file=sys.stderr)
+
+
 def write_record(root: Path, started: datetime, meta: dict, result: RunResult) -> Path:
     """Who ran, with which model, at what cost. No prompt, source or tool output."""
     record = {
@@ -137,6 +164,8 @@ def write_record(root: Path, started: datetime, meta: dict, result: RunResult) -
     path = safe_dest(root, f"{STATE_DIR}/runs/{started.strftime('%Y%m%dT%H%M%S%fZ')}.json")
     path.parent.mkdir(parents=True, exist_ok=True)
     path.write_text(json.dumps(record, ensure_ascii=False, indent=2) + "\n", encoding="utf-8")
+    if result.turns:
+        _log_usage(root, started, meta["model"], result)
     return path
 
 
