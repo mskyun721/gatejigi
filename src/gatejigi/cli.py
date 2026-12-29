@@ -13,6 +13,8 @@ from gatejigi.hosts import eval_hosts, guard_hosts, usage_hosts
 from gatejigi.security.commands import cmd_guard, cmd_skill
 from gatejigi.setup.commands import cmd_doctor, cmd_setup, cmd_uninstall
 from gatejigi.usage.commands import GROUP_NAMES, cmd_report, cmd_usage, cmd_usage_hook
+from gatejigi.worktrees import ACTIONS as WORKTREE_ACTIONS
+from gatejigi.worktrees import cmd_worktrees
 
 Handler = Callable[[argparse.Namespace], int]
 GUARD_STAGE = "guard"
@@ -48,7 +50,7 @@ COMMANDS: dict[str, CommandSpec] = {
         CommandSpec("eval", "평가 케이스 실행과 기준선 대비 회귀 판정", None, cmd_eval),
         CommandSpec("usage", "토큰·비용 사용량 조회", None, cmd_usage),
         CommandSpec("report", "주간 지표 보고", None, cmd_report),
-        CommandSpec("worktrees", "병합된 worktree 정리", "P5", None),
+        CommandSpec("worktrees", "병합된 worktree 정리", None, cmd_worktrees),
     )
 }
 
@@ -60,7 +62,7 @@ def _build_parser() -> argparse.ArgumentParser:
     for spec in COMMANDS.values():
         label = spec.summary if spec.handler else f"{spec.summary} (준비 중)"
         p = sub.add_parser(spec.name, help=label, description=label)
-        if spec.name not in ("update", "skill", "worktrees"):
+        if spec.name not in ("update", "skill"):
             p.add_argument("--root", default=".", help="대상 프로젝트 경로 (기본: 현재 디렉터리)")
         if spec.name in ("setup", "uninstall"):
             p.add_argument("--yes", action="store_true", help="확인 없이 적용")
@@ -103,6 +105,14 @@ def _build_parser() -> argparse.ArgumentParser:
                 help="vet: 정적 점검, hash: 내용 해시 출력, check: 외부 스킬 기록과 대조",
             )
             p.add_argument("path", nargs="?", help="vet·hash: 스킬 경로, check: 프로젝트 경로")
+        if spec.name == "worktrees":
+            p.add_argument(
+                "action",
+                nargs="?",
+                choices=WORKTREE_ACTIONS,
+                default="list",
+                help="list: 판정만 출력, prune-merged: PR 이 병합된 worktree 와 브랜치 삭제",
+            )
         if spec.name == "eval":
             p.add_argument(
                 "action",

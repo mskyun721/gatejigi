@@ -527,6 +527,18 @@ gatejigi report --since 2026-01-01             # 기본: 7일 전부터
 
 - 사용량 외의 기록은 `verify`, `gate`, push 전 판정이 `.gatejigi/runs.jsonl` 에 남긴다. 이 컴퓨터에서 실행한 것만 집계한다.
 
+## worktree 정리
+
+```bash
+gatejigi worktrees                 # 판정만 출력
+gatejigi worktrees prune-merged    # 병합이 끝난 것만 삭제
+```
+
+- 삭제 조건: PR 이 병합됐고, 그 PR 의 끝 커밋이 브랜치의 끝 커밋과 같고, 커밋하지 않은 변경과 미추적 파일이 없음. squash 병합도 같은 조건으로 판정한다.
+- 주 worktree, 현재 작업 중인 worktree, 잠근 worktree, git 이 무시하는 비밀 파일(`.env` 등)이 있는 worktree 는 지우지 않는다. 그 밖의 무시된 파일(빌드 결과 등)은 함께 지워진다.
+- PR 상태는 `gh` 로 조회한다. 하나라도 조회하지 못하면 아무것도 지우지 않는다.
+- 원격 브랜치는 지우지 않는다. 삭제한 브랜치의 끝 커밋을 출력하므로 `git branch <이름> <커밋>` 으로 되살릴 수 있다.
+
 ## 되돌리기
 
 ```bash
@@ -551,7 +563,7 @@ gatejigi uninstall
 | `gatejigi eval` | 평가 케이스 실행과 기준선 대비 회귀 판정 | 사용 가능 |
 | `gatejigi usage` | 토큰·비용 사용량 조회 | 사용 가능 |
 | `gatejigi report` | 주간 지표 보고 | 사용 가능 |
-| `gatejigi worktrees` | 병합된 worktree 정리 | 준비 중 |
+| `gatejigi worktrees` | 병합된 worktree 정리 | 사용 가능 |
 
 준비 중인 명령은 안내를 출력하고 종료 코드 2 로 끝난다.
 

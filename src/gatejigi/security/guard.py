@@ -215,7 +215,7 @@ def _forms(raw: str, cwd: Path) -> list[Path]:
     return forms
 
 
-def _is_secret(rules: Rules, path: Path) -> bool:
+def is_secret(rules: Rules, path: Path) -> bool:
     name = path.name.lower()
     if any(match_path(p, name) for p in rules.secret_except):
         return False
@@ -266,7 +266,7 @@ def _names_secret(rules: Rules, glob: str) -> bool:
         if any(match_path(p, form) for p in rules.secret_except for form in (name, bare)):
             continue
         samples = {bare, _WILDCARD.sub("x", name)}
-        if any(sample and _is_secret(rules, Path(sample)) for sample in samples):
+        if any(sample and is_secret(rules, Path(sample)) for sample in samples):
             return True
         plain = (p for p in rules.secret if "/" not in p and not _GLOB.search(p))
         if name[:1] not in ("", "*", "?", "[") and any(match_path(name, p) for p in plain):
@@ -312,7 +312,7 @@ def _classify(rules: Rules, root: Path, cwd: Path, raw: str) -> tuple[str | None
     if not raw:
         return None, None
     forms = _forms(raw, cwd)
-    if any(_is_secret(rules, form) for form in forms):
+    if any(is_secret(rules, form) for form in forms):
         return "secret", None
     denied = _project_path(rules, root, forms, "deny")
     if denied:

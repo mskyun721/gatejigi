@@ -41,3 +41,13 @@ def read_history(root: Path, name: str) -> list[str]:
         if path.is_file():
             lines += path.read_text(encoding="utf-8", errors="replace").splitlines()
     return lines
+
+
+def hand_over_history(root: Path, name: str) -> None:
+    """Move the lines a linked worktree kept to itself to the main one, before it is removed."""
+    *others, own = _files(root, name)
+    if others and own.is_file():
+        others[0].parent.mkdir(parents=True, exist_ok=True)
+        with others[0].open("a", encoding="utf-8") as handle:
+            handle.write(own.read_text(encoding="utf-8", errors="replace"))
+        own.unlink()

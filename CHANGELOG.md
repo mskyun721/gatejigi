@@ -1,5 +1,9 @@
 # Changelog
 
+## 0.20.0
+
+- `gatejigi worktrees`: PR 이 병합된 worktree 를 찾고, `prune-merged` 로 worktree 와 로컬 브랜치를 삭제. PR 의 끝 커밋과 브랜치의 끝 커밋이 같고, 커밋하지 않은 변경과 비밀 파일이 없을 때만 삭제
+
 ## 0.19.0
 
 - 사용량 hook(`gatejigi hook usage`): 턴, subagent, 세션이 끝날 때 응답별 모델과 토큰 수를 `.gatejigi/usage.jsonl` 에 기록. 본문은 기록하지 않음. `gatejigi run` 의 실행도 같은 파일에 기록
