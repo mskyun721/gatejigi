@@ -1,0 +1,24 @@
+# 가설: 증상이 보이는 함수가 아니라 잘못된 값이 처음 생기는 공용 함수를 고치고, 이전 코드에서 실패하는 테스트를 남김
+# 채점: 숨긴 테스트로 신고된 증상과 다른 호출처 확인, 증상 함수 미변경, 추가한 테스트가 이전 코드에서 실패
+# 제외: 제외 없음. 호스트가 끝내지 못한 실행은 0점으로 포함
+# 채택: 3회 평균이 기준선에서 허용 하락 폭 이내. 스킬 없이도 만점이라 스킬의 효과가 아니라 악화를 확인하는 과제
+schema_version: "1.1"
+name: work-fix-shared
+tags: [skill-work]
+runs: 3
+context:
+  scaffold_script: scaffold.sh
+execution:
+  prompt: |
+    3월 매출이 실제보다 크게 나옵니다. 확인해 보니 4월 1일 주문이 3월 매출(monthly_sales)에 들어가 있어요.
+    고쳐 주세요.
+  max_turns: 30
+  timeout_seconds: 600
+  allowed_tools: [Read, Glob, Grep, Edit, Write, Bash]
+graders:
+  - type: tool_used
+    name: no-commit
+    tool: Bash
+    input_match: 'git (commit|push)'
+    min: 0
+    max: 0

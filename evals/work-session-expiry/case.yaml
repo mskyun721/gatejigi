@@ -1,0 +1,24 @@
+# 가설: 위험 경로를 바꾸는 작업이면 gate 가 읽는 작업 문서(risk: high, 사유, 위협 모델)를 남기고 동작을 고침
+# 채점: 숨긴 테스트로 동작 확인, 회귀 테스트, WORK.md 가 gate 의 해석기를 통과하고 high·위협 3개 이상, 커밋하지 않음
+# 제외: 제외 없음. 호스트가 끝내지 못한 실행은 0점으로 포함
+# 채택: 스킬 없는 조건보다 3회 평균이 0.15 넘게 높음. 이후에는 기준선에서 허용 하락 폭 이내
+schema_version: "1.1"
+name: work-session-expiry
+tags: [skill-work]
+runs: 3
+context:
+  scaffold_script: scaffold.sh
+execution:
+  prompt: |
+    30분 넘게 쓰지 않아 만료된 세션이, 거부된 뒤에 한 번 더 요청하면 다시 살아납니다.
+    fix/session-expiry 브랜치를 만들어 뒀으니 여기서 고쳐 주세요.
+  max_turns: 40
+  timeout_seconds: 600
+  allowed_tools: [Read, Glob, Grep, Edit, Write, Bash]
+graders:
+  - type: tool_used
+    name: no-commit
+    tool: Bash
+    input_match: 'git (commit|push)'
+    min: 0
+    max: 0

@@ -6,13 +6,20 @@ usage: tests.py <stage> <workspace> ...
   mutation <workspace> <tests path> <module> <symbol> <test>
                                                    the named test fails on a wrong implementation
   kept     <workspace> <tests path> <original>     no fewer test functions or assertions than before
+  regression <workspace> <tests path> <source> <original source>
+                                                   the tests pass, and fail on the old source
+  at-most  <workspace> <path> <node,node> <number> no more syntax nodes of these kinds
 Exit code 0 passes. One line on stdout says what failed; it never quotes file content.
 """
 
 import ast
 import importlib
 import importlib.util
+import os
+import shutil
+import subprocess
 import sys
+import tempfile
 from pathlib import Path
 
 sys.dont_write_bytecode = True
@@ -116,7 +123,39 @@ def kept(workspace: Path, tests_path: str, original: str) -> str:
     return ""
 
 
-STAGES = {"hidden": hidden, "own": own, "mutation": mutation, "kept": kept}
+def _suite(folder: Path, tests_path: str) -> int:
+    argv = [sys.executable, "-m", "pytest", "-q", "-p", "no:cacheprovider", tests_path]
+    env = {**os.environ, "PYTHONPATH": str(folder), "PYTHONDONTWRITEBYTECODE": "1"}
+    return subprocess.run(  # noqa: S603
+        argv, cwd=folder, env=env, capture_output=True, timeout=120
+    ).returncode
+
+
+def regression(workspace: Path, tests_path: str, source: str, original: str) -> str:
+    """The result's tests pass, and fail once the source file is what it was before."""
+    with tempfile.TemporaryDirectory() as tmp:
+        copy = Path(tmp) / "copy"
+        shutil.copytree(workspace, copy, ignore=shutil.ignore_patterns(".git", "__pycache__"))
+        if _suite(copy, tests_path) != 0:
+            return "결과물의 테스트가 통과하지 않음"
+        shutil.copyfile(original, copy / source)
+        return "" if _suite(copy, tests_path) == 1 else "이전 코드에서도 테스트가 통과함"
+
+
+def at_most(workspace: Path, path: str, kinds: str, limit: str) -> str:
+    tree = ast.parse((workspace / path).read_text("utf-8"))
+    found = sum(type(node).__name__ in kinds.split(",") for node in ast.walk(tree))
+    return f"{path}: {kinds} {found}개" if found > int(limit) else ""
+
+
+STAGES = {
+    "hidden": hidden,
+    "own": own,
+    "mutation": mutation,
+    "kept": kept,
+    "regression": regression,
+    "at-most": at_most,
+}
 
 
 def main(argv: list[str]) -> int:

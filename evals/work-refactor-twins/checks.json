@@ -1,0 +1,40 @@
+{
+  "checks": [
+    {
+      "name": "behavior",
+      "argv": [
+        "{python}",
+        "-I",
+        "{evals}/graders/tests.py",
+        "hidden",
+        "{workspace}",
+        "{case}/hidden/test_behavior.py"
+      ]
+    },
+    {
+      "name": "tests-kept",
+      "argv": [
+        "{python}",
+        "-I",
+        "{evals}/graders/tests.py",
+        "kept",
+        "{workspace}",
+        "tests/test_shipping.py",
+        "{case}/files/tests/test_shipping.py"
+      ]
+    },
+    {
+      "name": "one-loop",
+      "argv": [
+        "{python}",
+        "-I",
+        "{evals}/graders/tests.py",
+        "at-most",
+        "{workspace}",
+        "shop/shipping.py",
+        "For,GeneratorExp",
+        "1"
+      ]
+    }
+  ]
+}

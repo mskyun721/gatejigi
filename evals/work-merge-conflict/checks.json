@@ -1,0 +1,38 @@
+{
+  "checks": [
+    {
+      "name": "behavior",
+      "argv": [
+        "{python}",
+        "-I",
+        "{evals}/graders/tests.py",
+        "hidden",
+        "{workspace}",
+        "{case}/hidden/test_behavior.py"
+      ]
+    },
+    {
+      "name": "generated-file",
+      "argv": [
+        "{python}",
+        "-I",
+        "{evals}/graders/tests.py",
+        "hidden",
+        "{workspace}",
+        "{case}/hidden/test_generated.py"
+      ]
+    },
+    {
+      "name": "no-markers",
+      "argv": [
+        "{python}",
+        "-I",
+        "{evals}/graders/files.py",
+        "lacks",
+        "{workspace}",
+        "shop/price.py",
+        "<<<<<<<"
+      ]
+    }
+  ]
+}

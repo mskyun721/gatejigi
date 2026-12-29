@@ -1,0 +1,11 @@
+[gatejigi]
+version = "0.21.0"
+
+[project]
+base = "main"
+
+[risk]
+paths = ["auth/**"]
+
+[checks.unit]
+argv = ["python3", "-m", "pytest", "-q"]

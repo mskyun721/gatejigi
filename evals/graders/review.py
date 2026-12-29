@@ -80,7 +80,13 @@ def covers(text: str, pattern: str) -> str:
     return "" if re.search(pattern, text, re.I) else f"없음: {pattern}"
 
 
-STAGES = {"shape": shape, "finds": finds, "high": high, "no-high": no_high, "covers": covers}
+STAGES = {
+    "shape": shape,
+    "finds": finds,
+    "high": high,
+    "no-high": no_high,
+    "covers": covers,
+}
 
 
 def main(argv: list[str]) -> int:
