@@ -157,6 +157,19 @@ def find_config_weakening(judged: Config, current: Config) -> list[str]:
         acks.append("보안 통제 패턴 변경: [security]")
     if current.dependencies != judged.dependencies:
         acks.append("의존성 파일 패턴 변경: [dependencies]")
+    if current.db.version != judged.db.version:
+        acks.append("마이그레이션 버전 패턴 변경: [db] version")
+    for label, before, after in (
+        ("경로", judged.db.paths, current.db.paths),
+        ("검사", judged.db.checks, current.db.checks),
+    ):
+        removed = [item for item in before if item not in after]
+        if removed:
+            acks.append(f"DB {label} 삭제: {', '.join(removed)}")
+    # A check moved into this list stops running for every other change.
+    moved = [n for n in current.db.checks if n in judged.checks and n not in judged.db.checks]
+    if moved:
+        acks.append(f"항상 실행하던 검사를 DB 변경 때만 실행: {', '.join(moved)}")
     proposed_rules = {rule.id: rule for rule in current.guard}
     for rule in judged.guard:
         if rule.id not in proposed_rules:

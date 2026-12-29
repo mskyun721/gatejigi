@@ -18,6 +18,7 @@ from gatejigi.core.config import (
     CheckDef,
     Criteria,
 )
+from gatejigi.core.db import touched
 from gatejigi.core.evidence import CheckResult, Evidence, read_evidence, write_evidence
 from gatejigi.core.git import STATE_DIR, changed_paths, export_tree, merge_base, tree_hash
 from gatejigi.core.paths import safe_dest
@@ -104,7 +105,11 @@ def run_verify(
 
     baseline = load_baseline(root, criteria.base_rev)
     wanted = {*only, *((REGRESSION,) if prove else ())}
-    selected = [name for name in known if (not only and name != REGRESSION) or name in wanted]
+    config = criteria.config
+    idle = {REGRESSION}
+    if not touched(config.db, changed_paths(root, _since(root, criteria), tree)):
+        idle |= set(config.db.checks)
+    selected = [name for name in known if (not only and name not in idle) or name in wanted]
     for name in selected:
         if name == CONFLICTS:
             results[name] = _run_conflicts(root, criteria, tree)

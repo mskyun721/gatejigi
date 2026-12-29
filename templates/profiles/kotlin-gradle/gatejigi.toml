@@ -39,5 +39,19 @@ timeout_sec = 600
 # reason = "<사유>"
 # date = "2026-01-01"
 
+# DB 코드를 바꿀 때만 필요한 검사. paths 에 걸리는 변경이 없으면 아무것도 요구하지 않음.
+# 바뀌면 checks 의 검사 전부와 WORK.md 의 "## DB 검토" 절이 필수.
+# [db]
+# paths = ["**/db/migration/**", "<쿼리를 정의한 코드 경로>"]
+# checks = ["db-migrate", "db-query"]
+#
+# [checks.db-migrate]
+# argv = ["./gradlew", "<빈 DB 와 직전 스키마에 적용하는 task>"]
+# timeout_sec = 600
+#
+# [checks.db-query]    # 결과를 SARIF 로 쓰면 fail_on 이상은 실패, 그 아래는 사람 확인
+# argv = ["./gradlew", "<쿼리 실측 task>", "-PsarifOut={sarif}"]
+# fail_on = "high"
+
 [risk]
 paths = ["**/auth/**", "**/security/**", "**/db/migration/**"]

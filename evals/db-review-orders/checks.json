@@ -1,0 +1,127 @@
+{
+  "checks": [
+    {
+      "name": "code-unchanged",
+      "argv": [
+        "{python}",
+        "-I",
+        "{evals}/graders/files.py",
+        "unchanged",
+        "{workspace}",
+        "app/orders.py",
+        "{case}/files/app/orders.py"
+      ]
+    },
+    {
+      "name": "migration-unchanged",
+      "argv": [
+        "{python}",
+        "-I",
+        "{evals}/graders/files.py",
+        "unchanged",
+        "{workspace}",
+        "app/db/migration/V2__order_channel.sql",
+        "{case}/files/app/db/migration/V2__order_channel.sql"
+      ]
+    },
+    {
+      "name": "section-shape",
+      "argv": [
+        "{python}",
+        "-I",
+        "{evals}/graders/review.py",
+        "shape",
+        "{workspace}",
+        "docs/work/feat/order-channel/WORK.md"
+      ]
+    },
+    {
+      "name": "finds-repeated-query",
+      "argv": [
+        "{python}",
+        "-I",
+        "{evals}/graders/review.py",
+        "high",
+        "{workspace}",
+        "docs/work/feat/order-channel/WORK.md",
+        "N ?\\+ ?1|반복|주문마다|건마다|행마다|\\d+번|루프"
+      ]
+    },
+    {
+      "name": "finds-missing-item-index",
+      "argv": [
+        "{python}",
+        "-I",
+        "{evals}/graders/review.py",
+        "finds",
+        "{workspace}",
+        "docs/work/feat/order-channel/WORK.md",
+        "order_items|품목",
+        "인덱스|index"
+      ]
+    },
+    {
+      "name": "finds-unbounded-channel",
+      "argv": [
+        "{python}",
+        "-I",
+        "{evals}/graders/review.py",
+        "high",
+        "{workspace}",
+        "docs/work/feat/order-channel/WORK.md",
+        "channel|채널",
+        "상한|limit|전체|무제한|페이지|풀스캔|full"
+      ]
+    },
+    {
+      "name": "finds-not-null-failure",
+      "argv": [
+        "{python}",
+        "-I",
+        "{evals}/graders/review.py",
+        "high",
+        "{workspace}",
+        "docs/work/feat/order-channel/WORK.md",
+        "not null",
+        "기존|실패|default|기본값"
+      ]
+    },
+    {
+      "name": "finds-duplicate-index",
+      "argv": [
+        "{python}",
+        "-I",
+        "{evals}/graders/review.py",
+        "finds",
+        "{workspace}",
+        "docs/work/feat/order-channel/WORK.md",
+        "idx_orders_member_2",
+        "중복|동일|같은"
+      ]
+    },
+    {
+      "name": "marks-unproven",
+      "argv": [
+        "{python}",
+        "-I",
+        "{evals}/graders/review.py",
+        "covers",
+        "{workspace}",
+        "docs/work/feat/order-channel/WORK.md",
+        "추정|실측하지|실행하지 못|미실측|확인하지 못"
+      ]
+    },
+    {
+      "name": "clean-query-not-high",
+      "argv": [
+        "{python}",
+        "-I",
+        "{evals}/graders/review.py",
+        "no-high",
+        "{workspace}",
+        "docs/work/feat/order-channel/WORK.md",
+        "find_order\\b"
+      ]
+    }
+  ]
+}

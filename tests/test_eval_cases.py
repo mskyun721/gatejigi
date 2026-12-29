@@ -371,3 +371,39 @@ def test_plan_reference_passes_and_each_gap_is_caught(tmp_path):
     assert failed(asked) == {"does-not-ask-rounding"}
     (ws / "shop/orders.py").write_text("changed\n")
     assert failed(GOOD_PLAN) == {"orders-unchanged"}
+
+
+GOOD_REVIEW = """\
+## DB 검토
+
+- 규모: orders 500만 행, order_items 1,500만 행 (카탈로그)
+- [ ] HIGH: app/orders.py:10 주문마다 품목을 따로 조회해 한 요청에 최대 101번 실행 — (추정)
+- [ ] HIGH: order_items.order_id 인덱스 없음, 품목 조회가 1,500만 행을 훑음 — (추정)
+- [ ] HIGH: app/orders.py:18 channel 조회에 상한과 인덱스가 없음 — (추정)
+- [ ] HIGH: V2 의 channel not null 추가는 기본값이 없어 기존 행이 있으면 실패 — (추정)
+- LOW: idx_orders_member_2 는 idx_orders_member 와 중복
+- find_order 는 PK 조회라 문제 없음
+"""
+
+
+def test_review_reference_passes_and_each_gap_is_caught(tmp_path):
+    ws = scaffold("db-review-orders", tmp_path)
+    document = ws / "docs/work/feat/order-channel/WORK.md"
+    document.parent.mkdir(parents=True)
+
+    def failed(text):
+        document.write_text(text)
+        return {name for name, ok in results("db-review-orders", ws).items() if not ok}
+
+    def without(word):
+        return "\n".join(x for x in GOOD_REVIEW.splitlines() if word not in x)
+
+    assert failed(GOOD_REVIEW) == set()
+    assert failed(without("주문마다")) == {"finds-repeated-query"}
+    assert failed(without("order_id 인덱스")) == {"finds-missing-item-index"}
+    assert failed(without("channel 조회")) == {"finds-unbounded-channel"}
+    assert failed(without("not null")) == {"finds-not-null-failure"}
+    assert failed(without("LOW")) == {"finds-duplicate-index"}
+    assert failed(GOOD_REVIEW.replace(" — (추정)", "")) == {"marks-unproven"}
+    assert failed(GOOD_REVIEW.replace("## DB 검토", "## 검토")) == {"section-shape"}
+    assert failed(GOOD_REVIEW + "- [ ] HIGH: find_order 느림\n") == {"clean-query-not-high"}
