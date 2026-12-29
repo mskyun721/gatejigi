@@ -291,7 +291,12 @@ def test_write_baseline_records_current_findings_and_keeps_reasons(repo, report,
     fingerprint = fingerprint_of(repo, report)
     baseline_file(repo, fingerprint, reason="오탐", expires="2099-01-01")
     args = argparse.Namespace(
-        root=str(repo), base=None, only=[], prove_regression=False, write_baseline=True
+        root=str(repo),
+        base=None,
+        only=[],
+        prove_regression=False,
+        prove_behavior=False,
+        write_baseline=True,
     )
     assert cmd_verify(args) == 0
     entries = json.loads((repo / BASELINE_NAME).read_text())["checks"]["sast"]

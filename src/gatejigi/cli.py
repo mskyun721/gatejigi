@@ -84,6 +84,11 @@ def _build_parser() -> argparse.ArgumentParser:
                 help="회귀 증명 실행: 바뀐 테스트가 base 에서 실패하고 현재 트리에서 통과하는지",
             )
             p.add_argument(
+                "--prove-behavior",
+                action="store_true",
+                help="동작 보존 확인: 바뀐 테스트가 변경 전 코드와 현재 트리에서 모두 통과하는지",
+            )
+            p.add_argument(
                 "--write-baseline",
                 action="store_true",
                 help="스캐너가 지금 찾은 지적을 기준선 파일에 기록",

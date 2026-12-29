@@ -19,6 +19,7 @@ REQUIRED_SLOTS = ("static", "unit")
 SECURITY_CHECKS = ("secrets",)
 BUILTIN_CHECKS = ("conflicts", "skills")
 REGRESSION = "regression"  # required only for fix work, run on request
+BEHAVIOR = "behavior"  # refactor work: the regression command, expecting a pass on the base too
 FALLBACK_PROFILE = "generic"
 SARIF_PLACEHOLDER = "{sarif}"  # in argv: where the scanner must write its SARIF result
 SEVERITIES = ("low", "medium", "high", "critical")
@@ -60,7 +61,7 @@ class CheckDef:
 
 
 def regression_hash(check: CheckDef, since: str | None) -> str:
-    """A regression proof holds for one base only, so the base is part of what is hashed."""
+    """A proof holds for one base only, so the base is part of what is hashed."""
     payload = f"{check.command_hash}:{since or ''}"
     return hashlib.sha256(payload.encode("utf-8")).hexdigest()
 
@@ -415,7 +416,7 @@ def parse_config(text: str) -> Config:
 
     checks: dict[str, CheckDef] = {}
     for name, body in _table(raw, "checks").items():
-        if name in BUILTIN_CHECKS:
+        if name in (*BUILTIN_CHECKS, BEHAVIOR):
             raise GatejigiError(f"{CONFIG_NAME} 의 [checks.{name}] 는 예약된 이름")
         if not _CHECK_NAME.fullmatch(name):
             raise GatejigiError(f"{CONFIG_NAME} 의 검사 이름은 영문·숫자·-·_ 만 가능: {name!r}")

@@ -117,6 +117,7 @@ timeout_sec = 300
 
 - 위 명령은 예시 프로젝트의 것. 어떤 언어든 자기 프로젝트의 lint 명령과 테스트 명령을 인자 단위로 나눠 기록
 - 버그 수정(`fix/<name>` 브랜치)을 할 프로젝트는 `[checks.regression]` 도 채움. 비어 있으면 `fix` 작업의 gate 가 실패
+- 리팩토링(`refactor/<name>` 브랜치)의 동작 보존 확인(`gatejigi verify --prove-behavior`)도 같은 명령을 사용. 확인하지 않으면 gate 가 사람 확인으로 출력
 - 위험 경로는 `[risk] paths` 에 있음. 기본값은 `**/auth/**`, `**/security/**`
 
 ### 적용 내용을 기준 브랜치에 올리기

@@ -1,5 +1,10 @@
 # Changelog
 
+## 0.22.0
+
+- `gatejigi verify --prove-behavior`: `refactor` 작업에서 바뀐 테스트가 변경 전 코드에서도 통과하는지 확인. 확인하지 못하면 gate 가 사람 확인으로 출력
+- `[checks.behavior]` 는 예약된 이름. 같은 이름의 검사를 쓰던 프로젝트는 이름을 바꿔야 함
+
 ## 0.21.0
 
 - `work` 스킬: `gatejigi.toml` 이 있는 프로젝트의 작업을 유형과 위험으로 나누고, 필요한 경우에만 gate 가 읽는 형식으로 `WORK.md` 를 작성

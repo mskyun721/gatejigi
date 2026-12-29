@@ -141,9 +141,14 @@ def _annotation(item: dict) -> str | None:
 
 
 def _verify(
-    root: Path, criteria: Criteria, only: list[str], branch: str | None, prove: bool = False
+    root: Path,
+    criteria: Criteria,
+    only: list[str],
+    branch: str | None,
+    prove: bool = False,
+    preserve: bool = False,
 ) -> tuple[int, Evidence]:
-    evidence = run_verify(root, criteria, only=only, prove=prove)
+    evidence = run_verify(root, criteria, only=only, prove=prove, preserve=preserve)
     append_run(root, evidence, _work_label(branch), _now(), partial=bool(only))
     print(_render_evidence(evidence))
     quarantined = {q.check for q in criteria.config.quarantine}
@@ -181,7 +186,14 @@ def cmd_verify(args: argparse.Namespace) -> int:
     root = Path(args.root)
     require_top_level(root)
     criteria = load_criteria(root, args.base)
-    code, evidence = _verify(root, criteria, args.only, current_branch(root), args.prove_regression)
+    code, evidence = _verify(
+        root,
+        criteria,
+        args.only,
+        current_branch(root),
+        args.prove_regression,
+        args.prove_behavior,
+    )
     if args.write_baseline:
         return _write_baseline(root, evidence, args.only)
     return code
@@ -220,10 +232,12 @@ def _ci(root: Path) -> int:
     base_ref = os.environ.get("GITHUB_BASE_REF", "")
     branch = os.environ.get("GITHUB_HEAD_REF", "") or current_branch(root)
     criteria = load_criteria(root, f"origin/{base_ref}" if base_ref else None)
-    # CI reruns the proof itself for fix work; a local result is not carried over.
+    # CI reruns the proofs itself; a local result is not carried over.
     key = work_key(branch)
-    prove = bool(key and key[0] == "fix" and REGRESSION in criteria.config.checks)
-    verify_code, evidence = _verify(root, criteria, [], branch, prove)
+    kind = key[0] if key and REGRESSION in criteria.config.checks else ""
+    verify_code, evidence = _verify(
+        root, criteria, [], branch, prove=kind == "fix", preserve=kind == "refactor"
+    )
     result = evaluate(root, criteria, branch=branch, ci=True)
     print(render_gate(result))
     if os.environ.get("GITHUB_ACTIONS") == "true":

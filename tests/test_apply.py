@@ -33,7 +33,7 @@ def test_apply_creates_files_and_lock(project):
     assert os.access(project / ".git/hooks/pre-push", os.X_OK)
     assert ".gatejigi/" in (project / ".gitignore").read_text().splitlines()
     lock = json.loads((project / "gatejigi.lock").read_text())
-    assert lock["gatejigi_version"] == "0.21.0"
+    assert lock["gatejigi_version"] == "0.22.0"
     assert set(lock["files"]) == {
         ".claude/skills/plan/SKILL.md",
         ".claude/skills/tdd/SKILL.md",

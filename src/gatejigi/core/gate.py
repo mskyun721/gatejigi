@@ -6,6 +6,7 @@ from typing import Literal
 
 from gatejigi.core.baseline import BASELINE_NAME, Baseline, load_baseline
 from gatejigi.core.config import (
+    BEHAVIOR,
     BUILTIN_CHECKS,
     CONFIG_NAME,
     LOCK_NAME,
@@ -207,6 +208,20 @@ def _check_failures(
     return failures, acks, warnings, incomplete
 
 
+def _behavior_ack(criteria: Criteria, evidence: Evidence | None, since: str) -> list[str]:
+    """Refactor work with changed tests: say so unless those tests also passed on the old code."""
+    message = "동작 보존을 확인하지 못함: "
+    check = criteria.config.checks.get(REGRESSION)
+    if check is None:
+        return [f"{message}테스트 명령이 없음 ({CONFIG_NAME} 의 [checks.{REGRESSION}])"]
+    result = evidence.results.get(BEHAVIOR) if evidence else None
+    if result is None or result.command_hash != regression_hash(check, since):
+        return [
+            f"{message}바뀐 테스트를 변경 전 코드에서 실행할 것 (gatejigi verify --prove-behavior)"
+        ]
+    return [] if result.status == "passed" else [message + result.note]
+
+
 def threat_model_filled(text: str) -> bool:
     """True once the file holds something the shipped frame does not."""
     frame = (data_root() / THREAT_MODEL_SOURCE).read_text(encoding="utf-8")
@@ -358,6 +373,8 @@ def evaluate(
     key = work_key(branch)
     if since and untested and not tests and not (key and key[0] == "chore"):
         acks.append(f"테스트 변경 없는 로직 변경: {untested}줄")
+    if since and untested and tests and key and key[0] == "refactor":
+        acks += _behavior_ack(criteria, evidence, since)
     doc, doc_failures = _read_workdoc(root, key)
     failures += doc_failures
     if doc is None and not doc_failures:
