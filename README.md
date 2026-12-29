@@ -308,6 +308,31 @@ gatejigi skill check                        # 기록과 실제 파일 대조
 - 의존성 선언 파일 변경은 "사람 확인 필요" 항목이다. 추가·변경한 의존성의 이름·출처·이유를 PR 본문에 적는다.
 - 파일 패턴과 범위 지정 버전 정규식은 프로필의 `[dependencies]` 에 있고 `gatejigi.toml` 의 `[dependencies]` (`manifests`, `locks`, `floating`)로 바꾼다. base 의 값으로 판정하며 변경 자체가 "사람 확인 필요" 에 나온다.
 
+#### 새 패키지 조회
+
+AI 가 지어낸 패키지 이름을 설치하는 사고를 막는 검사다. 지어내기 쉬운 이름을 공격자가 미리 등록해 두는 경우가 있어, 이름이 있는지와 함께 언제 처음 공개됐는지도 본다. 기본은 꺼져 있다.
+
+```toml
+[dependencies]
+registry_check = true
+private = ["com.example.*", "@example/*"]   # 조회하지 않을 이름
+
+[dependencies.registries]                   # 선택. 적은 순서대로 조회
+maven = ["https://repo1.maven.org/maven2", "https://<사내 저장소>/maven"]
+```
+
+- 켜면 추가한 패키지의 **이름이 공개 레지스트리로 전송된다**(버전과 프로젝트 정보는 보내지 않는다). 사내 패키지가 있으면 먼저 `private` 에 적는다. Maven 이름은 `그룹:아티팩트` 다.
+- 의존성 선언 파일이 바뀐 경우에만 `gatejigi verify` 가 `packages` 검사로 실행하고, base 에 없던 이름만 조회한다.
+
+| 결과 | 판정 |
+|---|---|
+| 레지스트리에 없음 | 실패 |
+| 30일 안에 처음 공개됨 (PyPI, npm) | 사람 확인 필요 |
+| 조회하지 못함 | 로컬은 미완, CI 는 실패 |
+
+- 읽는 파일은 `pyproject.toml`, `requirements*.txt`, `package.json`, Gradle 빌드 파일, 버전 카탈로그다. Gradle 플러그인과 `go.mod`, `Cargo.toml`, `Gemfile`, `pom.xml` 은 조회하지 않는다.
+- base 의 설정으로 판정하므로 켜는 PR 이 병합된 다음부터 적용된다.
+
 ### 위협 모델
 
 - `gatejigi setup` 이 프로젝트 루트에 `THREAT-MODEL.md` 빈 틀(자산, 진입점, 신뢰 경계, 범위 밖)을 놓는다. 프로젝트 소유자가 250줄 이하로 채운다.

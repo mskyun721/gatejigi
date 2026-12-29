@@ -11,6 +11,11 @@ MAX_SHOWN = 5
 MAX_EXCERPT = 80
 
 
+def needs_lookup(deps: Dependencies, since: str | None, paths: list[str]) -> bool:
+    """Whether this change has to have its new packages looked up."""
+    return deps.registry_check and since is not None and bool(matching(deps.manifests, paths))
+
+
 def find_dependency_issues(
     root: Path, since: str, tree: str, paths: list[str], deps: Dependencies
 ) -> tuple[list[str], list[str]]:

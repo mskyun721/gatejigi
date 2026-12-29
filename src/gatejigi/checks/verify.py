@@ -6,6 +6,7 @@ from pathlib import Path
 
 from gatejigi import __version__
 from gatejigi.checks.conflicts import find_conflict_markers
+from gatejigi.checks.packages import run_packages
 from gatejigi.checks.regression import run_proof
 from gatejigi.checks.runner import run_command
 from gatejigi.checks.scan import judge_scan
@@ -14,12 +15,14 @@ from gatejigi.core.baseline import Baseline, load_baseline
 from gatejigi.core.config import (
     BEHAVIOR,
     BUILTIN_CHECKS,
+    PACKAGES,
     REGRESSION,
     SARIF_PLACEHOLDER,
     CheckDef,
     Criteria,
 )
 from gatejigi.core.db import touched
+from gatejigi.core.deps import needs_lookup
 from gatejigi.core.evidence import CheckResult, Evidence, read_evidence, write_evidence
 from gatejigi.core.git import STATE_DIR, changed_paths, export_tree, merge_base, tree_hash
 from gatejigi.core.paths import safe_dest
@@ -121,7 +124,16 @@ def run_verify(
     wanted = {*only, *asked}
     config = criteria.config
     idle = {REGRESSION, BEHAVIOR}
-    if not touched(config.db, changed_paths(root, _since(root, criteria), tree)):
+    since = _since(root, criteria)
+    paths = changed_paths(root, since, tree)
+    if not needs_lookup(config.dependencies, since, paths):
+        idle.add(PACKAGES)
+        if PACKAGES in only:
+            raise GatejigiError(
+                f"{PACKAGES}: 조회할 변경이 없음 (base 의 dependencies.registry_check 가 켜져 있고 "
+                "의존성 선언 파일이 바뀐 경우에만 실행)"
+            )
+    if not touched(config.db, paths):
         idle |= set(config.db.checks)
     selected = [
         name for name in (*known, BEHAVIOR) if (not only and name not in idle) or name in wanted
@@ -131,7 +143,9 @@ def run_verify(
             results[name] = _run_conflicts(root, criteria, tree)
         elif name == SKILLS:
             log_path = safe_dest(root, f"{STATE_DIR}/logs/{tree[:12]}/{name}.log")
-            results[name] = run_skills(root, criteria, _since(root, criteria), tree, log_path)
+            results[name] = run_skills(root, criteria, since, tree, log_path)
+        elif name == PACKAGES:
+            results[name] = run_packages(root, criteria, since, tree, paths)
         elif name in (REGRESSION, BEHAVIOR):
             log_dir = safe_dest(root, f"{STATE_DIR}/logs/{tree[:12]}")
             check = criteria.config.checks[REGRESSION]

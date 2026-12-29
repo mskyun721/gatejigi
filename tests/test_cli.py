@@ -3,7 +3,7 @@ from gatejigi.cli import COMMANDS, main
 
 def test_version(capsys):
     assert main(["--version"]) == 0
-    assert "0.24.0" in capsys.readouterr().out
+    assert "0.25.0" in capsys.readouterr().out
 
 
 def test_no_command_prints_help_and_returns_2(capsys):
