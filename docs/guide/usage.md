@@ -295,7 +295,7 @@ gatejigi uninstall
 | `WORK.md 없음 (로직 변경 141줄): docs/work/feat/big/WORK.md` | 로직 변경이 50줄을 넘는데 작업 문서 없음 | 출력된 경로에 `WORK.md` 작성 후 `gatejigi verify` |
 | `regression: 검사 자리가 비어 있음 (gatejigi.toml 의 [checks.regression])` | `fix` 브랜치인데 회귀 증명 명령 없음 | `[checks.regression]` 을 채워 기준 브랜치에 병합 |
 | `[warn] deny-rules: 권장 deny 규칙 없음` | 호스트 설정에 권장 규칙 없음 | `gatejigi setup --dry-run` 이 출력한 규칙을 호스트 설정에 직접 추가 |
-| `[warn] architecture: ARCHITECTURE.md 없음: 구조 파악 스킬로 초안을 만들 것` | 프로젝트에 구조 문서 없음 | 구조 문서를 직접 작성. 문구가 말하는 구조 파악 스킬은 0.12.0 에 들어 있지 않음 |
+| `[warn] architecture: ARCHITECTURE.md 없음: 에이전트에게 구조 문서 초안을 요청할 것` | 프로젝트에 구조 문서 없음 | 에이전트에게 `ARCHITECTURE.md` 초안을 요청하고 사람이 확정 |
 
 ## 참고
 
