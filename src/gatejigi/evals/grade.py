@@ -23,6 +23,7 @@ class CaseScore:
     run_scores: tuple[float, ...]
     failed: tuple[str, ...]  # graders and checks that failed in any run
     errors: int  # runs the host could not finish
+    passed: tuple[tuple[str, int], ...] = ()  # how many runs passed each grader and check
 
 
 def _copy(source: Path, dest: Path) -> None:
@@ -78,6 +79,7 @@ def run_check(check: Check, root: Path, case_dir: Path, workspace: Path) -> bool
 def score_case(root: Path, case: Case | None, result: EvalCase, codec: EvalCodec) -> CaseScore:
     checks = case.checks if case else ()
     run_scores, failed, errors = [], [], 0
+    counts: dict[str, int] = {}
     for run in result.runs:
         items = list(run.graders)
         if run.error:
@@ -91,6 +93,15 @@ def score_case(root: Path, case: Case | None, result: EvalCase, codec: EvalCodec
             items.append((check.name, check.weight, passed))
         weight = sum(w for _, w, _ in items)
         run_scores.append(sum(w for _, w, ok in items if ok) / weight if weight else 0.0)
+        for name, _, ok in items:
+            counts[name] = counts.get(name, 0) + bool(ok)
         failed += [name for name, _, ok in items if not ok and name not in failed]
     mean = sum(run_scores) / len(run_scores) if run_scores else 0.0
-    return CaseScore(result.name, round(mean, 4), tuple(run_scores), tuple(failed), errors)
+    return CaseScore(
+        result.name,
+        round(mean, 4),
+        tuple(run_scores),
+        tuple(failed),
+        errors,
+        tuple(counts.items()),
+    )

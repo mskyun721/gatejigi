@@ -81,6 +81,32 @@ def test_every_skill_has_name_and_description():
         assert f"name: {skill.parent.name}" in head and "description:" in head
 
 
+# Lines of the body, front matter excluded. The most specific pattern comes first.
+LINE_LIMITS = (
+    ("skills/work/SKILL.md", 80),
+    ("skills/work/playbooks/*.md", 30),
+    ("skills/*/SKILL.md", 60),
+    ("agents/*.md", 15),
+)
+
+
+def body_lines(path):
+    text = text_of(path)
+    if text.startswith("---\n"):
+        text = text.split("---\n", 2)[2]
+    return len(text.strip().splitlines())
+
+
+def test_instructions_stay_within_their_line_limits():
+    seen, over = set(), []
+    for pattern, limit in LINE_LIMITS:
+        for path in sorted(set(ROOT.glob(pattern)) - seen):
+            seen.add(path)
+            if body_lines(path) > limit:
+                over.append(f"{path.relative_to(ROOT)}: {body_lines(path)} > {limit}")
+    assert seen and over == []
+
+
 def test_plugin_version_matches_package():
     plugin = json.loads((ROOT / ".claude-plugin/plugin.json").read_text())
     assert plugin["version"] == __version__

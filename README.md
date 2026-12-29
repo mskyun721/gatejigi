@@ -401,6 +401,8 @@ uv run gatejigi eval run --tag skill-tdd --max-cost-usd 5    # 태그로 고른 
 uv run gatejigi eval run --changed                           # base 이후 바뀐 스킬·agent·hook 의 케이스
 uv run gatejigi eval run --write-baseline                    # 전체를 실행해 기준선 기록
 uv run gatejigi eval check --result <결과 파일>               # 저장된 결과를 다시 판정
+uv run gatejigi eval compare --base origin/main              # 수정 전후를 같은 과제로 비교
+uv run gatejigi eval compare --drop skills/plan/SKILL.md:9    # 이 줄을 뺐을 때와 비교
 ```
 
 - 실행은 claude 의 내장 평가 명령(`claude plugin eval`)이 한다. 보고서는 외부에 게시하지 않고 결과는 `.gatejigi/evals/<시각>/` 에 남는다.
@@ -431,6 +433,25 @@ uv run gatejigi eval check --result <결과 파일>               # 저장된 �
 - 케이스가 받는 도구 권한은 명령 실행, 파일 쓰기, 파일 수정이다. 승인을 생략하는 옵션은 쓰지 않는다.
 - 코드 채점은 모델이 고친 파일을 실행한다. 채점기는 인증 환경 변수를 받지 않는 별도 프로세스지만 격리 환경은 아니므로, 직접 작성한 케이스만 실행한다.
 - 현재 기준선은 비어 있다. 측정 전에는 모든 케이스가 "미완" 으로 나온다.
+
+### 수정 전후 비교
+
+`eval run` 은 전보다 나빠졌는지를, `eval compare` 는 이 수정을 채택할지를 본다. 같은 케이스를 두 쪽에서 실행하므로 비용이 두 배다.
+
+- `--base <revision>`: 그 revision 의 플러그인과 현재 트리를 비교한다. 케이스와 채점기는 두 쪽 모두 현재 것을 쓴다.
+- `--drop <경로[:줄[-줄]]>`: 현재 트리와 그 파일이나 줄을 뺀 트리를 비교한다. 여러 번 적으면 함께 뺀다. 문장이 필요한지 볼 때 쓴다.
+- 케이스를 지정하지 않으면 바뀐 경로의 태그로 고른다. 이 변경과 무관한 케이스를 `--tag` 로 함께 실행하면 스킬이 엉뚱하게 불리는지도 볼 수 있다.
+- `--max-cost-usd` 는 두 쪽을 합한 상한이다.
+- `src/` 변경은 비교되지 않는다. hook 이 두 쪽 모두 PATH 의 `gatejigi` 를 부르기 때문이다.
+
+| 케이스 판정 | 조건 |
+|---|---|
+| 나아짐 / 나빠짐 | 평균 차이가 허용 폭(`allowed_drop`)을 넘음 |
+| 차이 없음 | 허용 폭 안 |
+| 시험 안 됨 | 양쪽 모두 만점이거나 0점이라 효과를 알 수 없음. 문장을 지울 근거가 아님 |
+| 판정 불가 | 3회 미만, 끝나지 못한 실행, 한쪽만 실행 |
+
+권고는 채택, 일부만 채택, 기각, 효과 확인 안 됨, 시험 안 됨 중 하나이고 결정은 사람이 한다. 종료 코드는 나빠진 케이스가 있으면 1, 판정하지 못했거나 시험이 안 됐으면 2, 나머지는 0 이다.
 
 ### CI 에서 실행
 
