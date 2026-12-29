@@ -10,7 +10,7 @@ from gatejigi.core.git import STATE_DIR, git, is_ignored
 from gatejigi.core.history import append_history, read_history
 from gatejigi.core.workdoc import work_key
 from gatejigi.errors import GatejigiError
-from gatejigi.hosts.base import Response, UsageCodec, UsageEvent
+from gatejigi.hosts.base import Response, UsageEvent
 
 USAGE_NAME = "usage.jsonl"
 COUNTERS = ("input", "output", "cache_read", "cache_write", "cache_write_1h")
@@ -85,18 +85,14 @@ def append(root: Path, lines: Iterable[dict]) -> int:
     return len(new)
 
 
-def record(codec: UsageCodec, payload: object) -> int:
-    event = codec.parse(payload)
-    if event is None:
-        return 0
+def repository(event: UsageEvent) -> Path | None:
     try:
-        top = git(Path(event.cwd), "rev-parse", "--show-toplevel")
+        return Path(git(Path(event.cwd), "rev-parse", "--show-toplevel"))
     except GatejigiError:
-        return 0  # not in a repository
-    return append(Path(top), collect(event, codec.read))
+        return None
 
 
-def _label(value: object) -> str:
+def label(value: object) -> str:
     text = "".join(c for c in value if c.isprintable()) if isinstance(value, str) else ""
     return text[:MAX_LABEL]
 
@@ -118,14 +114,14 @@ def load(root: Path) -> tuple[list[Row], int]:
             row = Row(
                 id=str(raw["id"]),
                 at=at,
-                session=_label(raw.get("session")),
-                run=_label(raw.get("run")),
-                agent=_label(raw.get("agent")),
-                model=_label(raw.get("model")),
-                branch=_label(raw.get("branch")),
+                session=label(raw.get("session")),
+                run=label(raw.get("run")),
+                agent=label(raw.get("agent")),
+                model=label(raw.get("model")),
+                branch=label(raw.get("branch")),
                 tokens={k: raw[k] if _number(raw.get(k)) else None for k in COUNTERS},
                 cost_usd=raw["cost_usd"] if _number(raw.get("cost_usd")) else None,
-                note=_label(raw.get("note")),
+                note=label(raw.get("note")),
             )
         except (ValueError, KeyError, TypeError, AttributeError):
             broken += 1

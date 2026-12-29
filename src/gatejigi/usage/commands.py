@@ -8,7 +8,8 @@ from gatejigi.agent.prices import load_prices
 from gatejigi.core.git import git
 from gatejigi.errors import GatejigiError
 from gatejigi.hosts import HOSTS
-from gatejigi.usage.log import load, record
+from gatejigi.usage import guard_log
+from gatejigi.usage.log import append, collect, load, repository
 from gatejigi.usage.report import build_report, load_runs
 from gatejigi.usage.summary import GROUPS, total_by
 
@@ -22,7 +23,11 @@ def cmd_usage_hook(args: argparse.Namespace) -> int:
     if spec is None or spec.usage is None:
         raise GatejigiError("usage hook 을 지원하는 호스트를 --host 로 지정")
     try:
-        record(spec.usage, json.loads(sys.stdin.read()))
+        event = spec.usage.parse(json.loads(sys.stdin.read()))
+        root = repository(event) if event else None
+        if event and root:
+            append(root, collect(event, spec.usage.read))
+            guard_log.settle(root, event, spec.usage)
     except Exception as exc:
         text = f"gatejigi usage: 사용량을 기록하지 못함 ({type(exc).__name__}: {exc})"
         print(spec.usage.warn(text.encode("utf-8", "replace").decode("utf-8")))
@@ -94,8 +99,11 @@ def cmd_report(args: argparse.Namespace) -> int:
     root = _root(args)
     runs, broken_runs = load_runs(root)
     rows, broken_rows = load(root)
-    _broken(broken_runs + broken_rows)
+    decisions, broken_guard = guard_log.load(root)
+    _broken(broken_runs + broken_rows + broken_guard)
     print(f"{since:%Y-%m-%d} 부터")
     print("\n".join(build_report(root, runs, rows, since, load_prices())))
+    rules = guard_log.rule_lines([d for d in decisions if d.at >= since])
+    print("\n".join(["guard 규칙별 걸린 횟수:", *rules]) if rules else "guard 규칙별: 기록 없음")
     print("표본이 적은 수치로 모델이나 스킬의 우열을 정하지 않음")
     return 0

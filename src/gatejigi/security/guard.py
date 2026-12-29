@@ -8,7 +8,7 @@ import os
 import re
 import shlex
 import tomllib
-from dataclasses import dataclass
+from dataclasses import dataclass, field
 from pathlib import Path
 from typing import Literal
 
@@ -24,7 +24,7 @@ from gatejigi.core.git import resolve_rev, show_file
 from gatejigi.errors import GatejigiError
 from gatejigi.resources import data_root
 
-Action = Literal["deny", "ask", "gate"]
+Action = Literal["deny", "ask", "gate", "observe"]
 MAX_DEPTH = 4
 _ASSIGNMENT = re.compile(r"[A-Za-z_][A-Za-z0-9_]*=")
 _OPERATOR = re.compile(r"[();<>|&]+")
@@ -49,6 +49,7 @@ _WORD_BREAK = re.compile(r"[\s'\"(),;=\[\]{}]+")
 class Finding:
     action: Action
     reason: str
+    rule: str = field(default="", compare=False)  # id the decision is counted under
 
 
 @dataclass(frozen=True)
@@ -66,10 +67,11 @@ class Rule:
 
 @dataclass(frozen=True)
 class PathRule:
-    """A project rule on file paths: deny refuses any access, ask confirms a write."""
+    """A project rule on file paths: deny refuses any access, ask confirms a write, observe
+    records any access."""
 
     id: str
-    action: Literal["deny", "ask"]
+    action: Literal["deny", "ask", "observe"]
     reason: str
     pattern: str
 
@@ -274,9 +276,17 @@ def _names_secret(rules: Rules, glob: str) -> bool:
     return False
 
 
+def _secret(reason: str) -> Finding:
+    return Finding("deny", reason, "secret-file")
+
+
+def _download() -> Finding:
+    return Finding("deny", "내려받은 스크립트를 바로 실행", "download-and-run")
+
+
 def check_glob(rules: Rules, glob: str) -> list[Finding]:
     """A content search narrowed to these file names."""
-    return [Finding("deny", f"비밀 파일 접근: {glob}")] if _names_secret(rules, glob) else []
+    return [_secret(f"비밀 파일 접근: {glob}")] if _names_secret(rules, glob) else []
 
 
 def _is_protected(rules: Rules, root: Path, cwd: Path, path: Path) -> bool:
@@ -306,8 +316,8 @@ def _project_path(rules: Rules, root: Path, forms: list[Path], action: str) -> P
     return None
 
 
-def _classify(rules: Rules, root: Path, cwd: Path, raw: str) -> tuple[str | None, str | None]:
-    """(kind, reason). A project rule gives its own reason; a default rule gives None."""
+def _classify(rules: Rules, root: Path, cwd: Path, raw: str) -> tuple[str | None, PathRule | None]:
+    """(kind, rule). The rule is None when a default list matched, not a project rule."""
     raw = raw.replace("\x00", "")
     if not raw:
         return None, None
@@ -316,12 +326,12 @@ def _classify(rules: Rules, root: Path, cwd: Path, raw: str) -> tuple[str | None
         return "secret", None
     denied = _project_path(rules, root, forms, "deny")
     if denied:
-        return "secret", denied.reason
+        return "secret", denied
     if any(_is_protected(rules, root, cwd, form) for form in forms):
         return "protected", None
     asked = _project_path(rules, root, forms, "ask")
     if asked:
-        return "protected", asked.reason
+        return "protected", asked
     return None, None
 
 
@@ -330,13 +340,34 @@ def classify_path(rules: Rules, root: Path, cwd: Path, raw: str) -> str | None:
     return _classify(rules, root, cwd, raw)[0]
 
 
+def _observed(rules: Rules, root: Path, cwd: Path, raw: str) -> list[Finding]:
+    """Rules on trial that this path matches. They are recorded and stop nothing."""
+    rels = (
+        {_relative(root, form) for form in _forms(raw.replace("\x00", ""), cwd)} if raw else set()
+    )
+    return [
+        Finding("observe", rule.reason, rule.id)
+        for rule in rules.paths
+        if rule.action == "observe" and any(rel and match_path(rule.pattern, rel) for rel in rels)
+    ]
+
+
+def _refusal(rule: PathRule | None, reason: str) -> Finding:
+    return Finding("deny", rule.reason, rule.id) if rule else _secret(reason)
+
+
+def _question(rule: PathRule | None, reason: str) -> Finding:
+    return Finding("ask", rule.reason if rule else reason, rule.id if rule else "protected-file")
+
+
 def check_path(rules: Rules, root: Path, cwd: Path, raw: str, *, write: bool) -> list[Finding]:
-    kind, reason = _classify(rules, root, cwd, raw)
+    kind, rule = _classify(rules, root, cwd, raw)
+    findings = _observed(rules, root, cwd, raw)
     if kind == "secret":
-        return [Finding("deny", reason or f"비밀 파일 접근: {Path(raw).name}")]
-    if kind == "protected" and write:
-        return [Finding("ask", reason or f"판정 기준·hook 파일 수정: {Path(raw).name}")]
-    return []
+        findings.append(_refusal(rule, f"비밀 파일 접근: {Path(raw).name}"))
+    elif kind == "protected" and write:
+        findings.append(_question(rule, f"판정 기준·hook 파일 수정: {Path(raw).name}"))
+    return findings
 
 
 def _strip_heredocs(rules: Rules, command: str) -> str:
@@ -515,7 +546,7 @@ def _inline_script(rules: Rules, program: str, args: list[str]) -> str | None:
 
 def _check(rules: Rules, root: Path, cwd: Path, command: str, depth: int) -> list[Finding]:
     if depth > MAX_DEPTH:
-        return [Finding("ask", "명령이 너무 깊게 중첩됨")]
+        return [Finding("ask", "명령이 너무 깊게 중첩됨", "unreadable-command")]
     command = _strip_heredocs(rules, command.replace("\\\n", " "))
     findings: list[Finding] = []
     for inner in _BACKTICKS.findall(command):
@@ -534,15 +565,17 @@ def _check(rules: Rules, root: Path, cwd: Path, command: str, depth: int) -> lis
             named = [*named, *raw_tokens[:1]]
         found = {_classify(rules, root, cwd, candidate) for candidate in named}
         if redirect or program not in rules.name_only:
-            for reason in sorted({r or "비밀 파일 접근" for k, r in found if k == "secret"}):
-                findings.append(Finding("deny", reason))
+            refused = {_refusal(rule, "비밀 파일 접근") for k, rule in found if k == "secret"}
+            findings += sorted(refused, key=lambda f: f.reason)
+            for candidate in named:
+                findings += _observed(rules, root, cwd, candidate)
             if any(_names_secret(rules, g) for g in _glob_candidates(rules, program, args)):
-                findings.append(Finding("deny", "비밀 파일 접근"))
+                findings.append(_secret("비밀 파일 접근"))
         if (redirect and ">" in op) or (program and program not in rules.readers):
-            for reason in sorted(
-                {r or "판정 기준·hook 파일 수정" for k, r in found if k == "protected"}
-            ):
-                findings.append(Finding("ask", reason))
+            asked = {
+                _question(rule, "판정 기준·hook 파일 수정") for k, rule in found if k == "protected"
+            }
+            findings += sorted(asked, key=lambda f: f.reason)
 
         for arg in [*raw_tokens] if redirect else args:
             if "$(" in arg:
@@ -554,7 +587,7 @@ def _check(rules: Rules, root: Path, cwd: Path, command: str, depth: int) -> lis
         if script is not None:
             downloads = "|".join(re.escape(name) for name in sorted(rules.downloaders))
             if re.search(rf"(\$\(|`)\s*({downloads})\b", script):
-                findings.append(Finding("deny", "내려받은 스크립트를 바로 실행"))
+                findings.append(_download())
             findings += _check(rules, root, cwd, script, depth + 1)
 
         positionals = _positionals(rules, program, args)
@@ -562,21 +595,21 @@ def _check(rules: Rules, root: Path, cwd: Path, command: str, depth: int) -> lis
             if _rule_matches(rule, program, args, positionals, " ".join(tokens)):
                 if rule.outside and _only_local(rules, program, args):
                     continue
-                findings.append(Finding(rule.action, rule.reason))
+                findings.append(Finding(rule.action, rule.reason, rule.id))
 
     for (_, program), (next_op, next_program) in zip(parsed, parsed[1:], strict=False):
         piped = next_op.startswith("|") and not next_op.startswith("||")
         if program in rules.downloaders and piped and next_program in rules.interpreters:
-            findings.append(Finding("deny", "내려받은 스크립트를 바로 실행"))
+            findings.append(_download())
         runs = program in rules.interpreters or program in (".", "source")
         if runs and next_op == "<(" and next_program in rules.downloaders:
-            findings.append(Finding("deny", "내려받은 스크립트를 바로 실행"))
+            findings.append(_download())
     return findings
 
 
 def check_command(rules: Rules, root: Path, cwd: Path, command: str) -> list[Finding]:
     if len(command) > MAX_COMMAND:
-        return [Finding("ask", "명령이 너무 길어 판별하지 못함")]
+        return [Finding("ask", "명령이 너무 길어 판별하지 못함", "unreadable-command")]
     seen, out = set(), []
     for finding in _check(rules, root, cwd, command, 0):
         if finding not in seen:

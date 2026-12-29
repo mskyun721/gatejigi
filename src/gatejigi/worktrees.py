@@ -12,6 +12,7 @@ from gatejigi.core.git import git, resolve_rev
 from gatejigi.core.history import hand_over_history
 from gatejigi.errors import GatejigiError
 from gatejigi.security.guard import is_secret, load_rules
+from gatejigi.usage.guard_log import GUARD_NAME
 from gatejigi.usage.log import USAGE_NAME
 
 ACTIONS = ("list", "prune-merged")
@@ -138,7 +139,7 @@ def prune(root: Path, verdict: Verdict) -> str:
     tree = verdict.tree
     if resolve_rev(root, HEADS + tree.branch) != tree.head:
         raise GatejigiError("확인한 뒤 브랜치가 바뀜")
-    for name in (RUNS_NAME, USAGE_NAME):
+    for name in (RUNS_NAME, USAGE_NAME, GUARD_NAME):
         hand_over_history(tree.path, name)
     git(root, "worktree", "remove", "--", str(tree.path))
     # The merged pull request holds this commit, which a squash merge hides from `branch -d`.

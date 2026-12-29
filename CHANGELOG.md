@@ -1,5 +1,11 @@
 # Changelog
 
+## 0.23.0
+
+- guard 규칙의 `action = "observe"`: 막지 않고 걸린 사실만 기록. 새 규칙을 적용하기 전에 잘못 걸리는 횟수를 확인하는 용도
+- guard 판정을 `.gatejigi/guard.jsonl` 에 기록. 명령과 파일 경로는 기록하지 않음. 확인 요청에 대한 응답은 사용량 hook 이 세션 기록에서 읽어 채움
+- `gatejigi report` 에 규칙별 거부·확인·관찰 횟수 추가
+
 ## 0.22.0
 
 - `gatejigi verify --prove-behavior`: `refactor` 작업에서 바뀐 테스트가 변경 전 코드에서도 통과하는지 확인. 확인하지 못하면 gate 가 사람 확인으로 출력
