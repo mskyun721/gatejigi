@@ -1,4 +1,8 @@
-"""Regression proof: the changed tests fail on the base and pass on the current tree."""
+"""Proofs that run the changed tests on the base code and on the current tree.
+
+regression (fix): they fail on the base and pass now.
+behavior (refactor): they pass on both, so they pin what the code did before.
+"""
 
 import contextlib
 import shutil
@@ -8,7 +12,7 @@ from dataclasses import replace
 from pathlib import Path
 
 from gatejigi.checks.runner import run_command
-from gatejigi.core.config import CheckDef, Criteria, Patterns, regression_hash
+from gatejigi.core.config import BEHAVIOR, CheckDef, Criteria, Patterns, regression_hash
 from gatejigi.core.evidence import CheckResult
 from gatejigi.core.git import (
     changed_paths,
@@ -71,9 +75,10 @@ def _overlay(root: Path, tree: str, tests: dict[str, str], dest: Path) -> None:
         target.chmod(0o755 if mode == EXECUTABLE else 0o644)
 
 
-def run_regression(
-    root: Path, criteria: Criteria, check: CheckDef, tree: str, log_dir: Path
+def run_proof(
+    root: Path, criteria: Criteria, check: CheckDef, name: str, tree: str, log_dir: Path
 ) -> CheckResult:
+    preserve = name == BEHAVIOR
     started = time.monotonic()
 
     since = merge_base(root, criteria.base_rev) if criteria.base_rev else None
@@ -81,11 +86,13 @@ def run_regression(
 
     def done(status: str, note: str, tests: int = 0, log: str | None = None) -> CheckResult:
         duration_ms = int((time.monotonic() - started) * 1000)
-        return CheckResult(check.id, status, proof_hash, duration_ms, {"tests": tests}, log, note)
+        return CheckResult(name, status, proof_hash, duration_ms, {"tests": tests}, log, note)
 
     if since is None:
         return done("blocked", "base 를 찾을 수 없음")
     tests = changed_tests(root, since, tree, criteria.config.patterns)
+    if not tests and preserve:
+        return done("not_run", "추가·변경된 테스트 파일 없음")
     if not tests:
         return done("failed", "추가·변경된 테스트 파일 없음")
     argv = _expand(check.argv, list(tests))
@@ -96,18 +103,21 @@ def run_regression(
         _overlay(root, tree, tests, base_dir)
         if check.build_argv:
             build = replace(check, argv=check.build_argv)
-            built = run_command(base_dir, build, log_dir / "regression-build.log")
+            built = run_command(base_dir, build, log_dir / f"{name}-build.log")
             if built.status != "passed":
                 # The tests need code the base does not have; a person has to judge this one.
                 note = f"base 에서 빌드되지 않음 ({built.note})"
                 return done("blocked", note, len(tests), built.log)
-        on_base = run_command(base_dir, check, log_dir / "regression-base.log", argv=argv)
+        on_base = run_command(base_dir, check, log_dir / f"{name}-base.log", argv=argv)
     if on_base.status == "blocked":
         return done("blocked", f"base 에서 실행하지 못함 ({on_base.note})", len(tests), on_base.log)
-    if on_base.status == "passed":
+    if preserve and on_base.status != "passed":
+        # The behavior may have changed, or the test may only use a new name: a person has to look.
+        return done("blocked", f"변경 전 코드에서 실패 ({on_base.note})", len(tests), on_base.log)
+    if not preserve and on_base.status == "passed":
         return done("failed", "base 에서도 통과: 회귀를 증명하지 못함", len(tests))
 
-    current = run_command(root, check, log_dir / "regression.log", argv=argv)
+    current = run_command(root, check, log_dir / f"{name}.log", argv=argv)
     if current.status == "blocked":
         return done("blocked", f"실행하지 못함 ({current.note})", len(tests), current.log)
     if current.status != "passed":

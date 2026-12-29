@@ -6,12 +6,13 @@ from pathlib import Path
 
 from gatejigi import __version__
 from gatejigi.checks.conflicts import find_conflict_markers
-from gatejigi.checks.regression import run_regression
+from gatejigi.checks.regression import run_proof
 from gatejigi.checks.runner import run_command
 from gatejigi.checks.scan import judge_scan
 from gatejigi.checks.skills import SKILLS, run_skills
 from gatejigi.core.baseline import Baseline, load_baseline
 from gatejigi.core.config import (
+    BEHAVIOR,
     BUILTIN_CHECKS,
     REGRESSION,
     SARIF_PLACEHOLDER,
@@ -85,9 +86,16 @@ def _run_external(root: Path, check: CheckDef, log_path: Path, baseline: Baselin
 
 
 def run_verify(
-    root: Path, criteria: Criteria, *, only: Sequence[str] = (), prove: bool = False
+    root: Path,
+    criteria: Criteria,
+    *,
+    only: Sequence[str] = (),
+    prove: bool = False,
+    preserve: bool = False,
 ) -> Evidence:
-    """Run the checks and record evidence. The regression proof runs only when asked for."""
+    """Run the checks and record evidence. The proofs (prove: regression, preserve: behavior)
+    run only when asked for."""
+    asked = [name for name, on in ((REGRESSION, prove), (BEHAVIOR, preserve)) if on]
     known = (*BUILTIN_CHECKS, *criteria.config.checks)
     for name in only:
         if name not in known:
@@ -97,29 +105,33 @@ def run_verify(
     previous = read_evidence(root, tree)
     if previous is not None:
         kept = previous.results if only else {}
-        if not prove and REGRESSION in previous.results:
-            kept = {**kept, REGRESSION: previous.results[REGRESSION]}
-        results.update(kept)
-    if prove and REGRESSION not in criteria.config.checks:
-        raise GatejigiError(f"회귀 증명 명령이 없음: gatejigi.toml 의 [checks.{REGRESSION}]")
+        proofs = {n: r for n, r in previous.results.items() if n in (REGRESSION, BEHAVIOR)}
+        results.update({**kept, **proofs})
+    if asked and REGRESSION not in criteria.config.checks:
+        raise GatejigiError(
+            "회귀 증명 명령이 없음 (동작 보존 확인도 같은 명령을 씀): "
+            f"gatejigi.toml 의 [checks.{REGRESSION}]"
+        )
 
     baseline = load_baseline(root, criteria.base_rev)
-    wanted = {*only, *((REGRESSION,) if prove else ())}
+    wanted = {*only, *asked}
     config = criteria.config
-    idle = {REGRESSION}
+    idle = {REGRESSION, BEHAVIOR}
     if not touched(config.db, changed_paths(root, _since(root, criteria), tree)):
         idle |= set(config.db.checks)
-    selected = [name for name in known if (not only and name not in idle) or name in wanted]
+    selected = [
+        name for name in (*known, BEHAVIOR) if (not only and name not in idle) or name in wanted
+    ]
     for name in selected:
         if name == CONFLICTS:
             results[name] = _run_conflicts(root, criteria, tree)
         elif name == SKILLS:
             log_path = safe_dest(root, f"{STATE_DIR}/logs/{tree[:12]}/{name}.log")
             results[name] = run_skills(root, criteria, _since(root, criteria), tree, log_path)
-        elif name == REGRESSION:
+        elif name in (REGRESSION, BEHAVIOR):
             log_dir = safe_dest(root, f"{STATE_DIR}/logs/{tree[:12]}")
-            check = criteria.config.checks[name]
-            results[name] = run_regression(root, criteria, check, tree, log_dir)
+            check = criteria.config.checks[REGRESSION]
+            results[name] = run_proof(root, criteria, check, name, tree, log_dir)
         else:
             check = criteria.config.checks[name]
             log_path = safe_dest(root, f"{STATE_DIR}/logs/{tree[:12]}/{name}.log")

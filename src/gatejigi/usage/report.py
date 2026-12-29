@@ -7,6 +7,7 @@ from datetime import datetime
 from pathlib import Path
 from statistics import median
 
+from gatejigi.core.config import BEHAVIOR
 from gatejigi.core.evidence import RUNS_NAME
 from gatejigi.core.git import git
 from gatejigi.core.history import read_history
@@ -50,7 +51,12 @@ def load_runs(root: Path) -> tuple[list[Run], int]:
                         work=str(raw["work"]),
                         gate=str(raw.get("gate", "")),
                         partial=bool(raw.get("partial")),
-                        checks={str(k): str(v) for k, v in raw.get("checks", {}).items()},
+                        # An unproven behavior asks for a person; it is not a failed check.
+                        checks={
+                            str(k): str(v)
+                            for k, v in raw.get("checks", {}).items()
+                            if k != BEHAVIOR
+                        },
                         rules={str(k): int(v) for k, v in raw.get("rules", {}).items()},
                         signals=int(raw.get("signals", 0)),
                     )
