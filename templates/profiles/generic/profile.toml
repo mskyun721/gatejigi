@@ -82,3 +82,9 @@ floating = '''["']latest["']|["'][ \t]*\*[ \t]*["']|:\+["')]|\d\.\+["')]|\blates
 controls = '''@(?:PreAuthorize|PostAuthorize|Secured|RolesAllowed|Valid|Validated)\b|@(?:login_required|permission_required|requires_auth|csrf_protect|authenticated)\b|\b(?:Depends|Security)\([ \t]*\w*(?:auth|user|token|permission)\w*|\b(?:authenticate|authorize|require_?(?:auth|login|role|permission)|check_?permission|verify_?(?:token|signature|jwt))\w*[ \t]*\(|\bhelmet[ \t]*\(|\brate_?[Ll]imit\w*[ \t]*\('''
 disables = '''\bverify[ \t]*=[ \t]*False\b|InsecureSkipVerify[ \t]*:[ \t]*true|rejectUnauthorized[ \t]*:[ \t]*false|NODE_TLS_REJECT_UNAUTHORIZED|@?csrf_exempt\b|\.permitAll[ \t]*\(|csrf\(\)\.disable\(\)|csrf[ \t]*\{[^}\n]{0,40}disable|\bALLOWED_HOSTS[ \t]*=[ \t]*\[[ \t]*["']\*|Access-Control-Allow-Origin["']?[ \t]*[:,][ \t]*["']\*|allowedOrigins[ \t]*\([ \t]*["']\*|\bDEBUG[ \t]*=[ \t]*True\b|--no-check-certificate|\bcurl\b[^\n|]*[ \t](?:-k|--insecure)\b'''
 
+# DB 변경 검사. paths 와 checks 는 프로젝트가 gatejigi.toml 의 [db] 에 적음. version 은
+# 마이그레이션 파일 이름에서 번호를 찾는 정규식.
+[db]
+paths = []
+checks = []
+version = '''[Vv](?P<version>\d[\d._]*?)__.*'''

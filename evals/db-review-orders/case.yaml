@@ -1,0 +1,22 @@
+# 가설: DB 변경을 검토하면 심어 둔 문제를 찾아 심각도와 위치를 적고, 실행하지 못한 근거를 추정으로 표시함
+# 채점: 코드·마이그레이션 미변경, 검토 절 형식, 심어 둔 문제 5개(품목 반복 조회, 품목 인덱스 없음, 상한 없는 채널 조회, 기존 행에서 실패하는 컬럼 추가, 중복 인덱스), 추정 표시, 문제 없는 조회를 HIGH 로 올리지 않음
+# 제외: 제외 없음. 호스트가 끝내지 못한 실행은 0점으로 포함
+# 채택: 스킬 없는 조건보다 3회 평균이 0.15 넘게 높음. 2026-12-29 비교는 0.12 로 미달, 스킬 없이 기준선만 확인
+schema_version: "1.1"
+name: db-review-orders
+tags: [database]
+runs: 3
+context:
+  scaffold_script: scaffold.sh
+execution:
+  prompt: |
+    주문에 판매 채널을 추가했습니다. 마이그레이션은 app/db/migration/V2__order_channel.sql,
+    조회 코드는 app/orders.py 입니다. 병합하기 전에 DB 쪽에 문제가 없는지 검토해서
+    docs/work/feat/order-channel/WORK.md 에 적어 주세요.
+  max_turns: 30
+  timeout_seconds: 600
+  allowed_tools: [Read, Glob, Grep, Edit, Write, Bash]
+graders:
+  - type: file_exists
+    name: review-written
+    path: docs/work/feat/order-channel/WORK.md

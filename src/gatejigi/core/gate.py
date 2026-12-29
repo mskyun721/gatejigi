@@ -16,6 +16,13 @@ from gatejigi.core.config import (
     regression_hash,
     scan_hash,
 )
+from gatejigi.core.db import (
+    check_review,
+    empty_slot,
+    find_duplicate_versions,
+    touched,
+    unblocked_findings,
+)
 from gatejigi.core.deps import find_dependency_issues
 from gatejigi.core.evidence import Evidence, read_evidence
 from gatejigi.core.git import (
@@ -123,6 +130,7 @@ def _check_failures(
     work_type: str | None,
     since: str | None,
     baseline: Baseline,
+    db_changed: bool,
 ) -> tuple[list[str], list[str], list[str], list[str]]:
     failures, acks, warnings, incomplete = [], [], [], []
     checks = criteria.config.checks
@@ -130,7 +138,7 @@ def _check_failures(
     required = [
         name
         for name in dict.fromkeys((*REQUIRED_SLOTS, *BUILTIN_CHECKS, *checks))
-        if name != REGRESSION
+        if name != REGRESSION and (db_changed or name not in criteria.config.db.checks)
     ]
     if work_type == "fix":
         required.append(REGRESSION)
@@ -286,19 +294,26 @@ def evaluate(
     baseline = load_baseline(root, criteria.base_rev)
     if baseline.first:
         acks.append(f"기준선 첫 도입: 현재 파일로 판정함 ({BASELINE_NAME})")
+    paths = changed_paths(root, since, tree)
+    database = criteria.config.db
+    db_changed = bool(touched(database, paths))
     evidence = read_evidence(root, tree)
     if evidence is None:
         failures.append("현재 작업 트리의 증거 없음: gatejigi verify 실행")
     else:
         work = work_key(branch)
         check_failures, check_acks, check_warnings, incomplete = _check_failures(
-            criteria, evidence, ci, work[0] if work else None, since, baseline
+            criteria, evidence, ci, work[0] if work else None, since, baseline, db_changed
         )
         failures += check_failures
         acks += check_acks
         warnings += check_warnings
+        if db_changed:
+            acks += unblocked_findings(database, evidence)
+    if db_changed:
+        failures += empty_slot(database)
+        failures += find_duplicate_versions(root, database, tree, criteria.base_rev, since)
 
-    paths = changed_paths(root, since, tree)
     lines = changed_lines(root, since, tree)
     managed = _managed_files(root)
     logic_lines = sum(
@@ -343,8 +358,14 @@ def evaluate(
     doc, doc_failures = _read_workdoc(root, key)
     failures += doc_failures
     if doc is None and not doc_failures:
-        if risky or logic_lines > OMIT_WORKDOC_MAX_LINES:
-            reason = "위험 경로 변경" if risky else f"로직 변경 {logic_lines}줄"
+        if risky or db_changed or logic_lines > OMIT_WORKDOC_MAX_LINES:
+            reason = (
+                "위험 경로 변경"
+                if risky
+                else "DB 경로 변경"
+                if db_changed
+                else f"로직 변경 {logic_lines}줄"
+            )
             if key is None:
                 failures.append(f"WORK.md 없음 ({reason}): 브랜치 이름을 <type>/<name> 으로")
             elif key[0] == "chore":
@@ -357,6 +378,10 @@ def evaluate(
         failures += plan_failures
         acks += plan_acks
         warnings += plan_warnings
+        if db_changed:
+            review_failures, review_acks = check_review(text, workdoc_path(key))
+            failures += review_failures
+            acks += review_acks
     if risky and (doc is None or doc.risk != "high"):
         shown = ", ".join(risky[:5])
         failures.append(f"위험 경로 변경인데 risk: high 가 아님: {shown}")

@@ -101,6 +101,15 @@ class Dependencies:
 
 
 @dataclass(frozen=True)
+class Database:
+    """Where database code lives and which checks run only when it changes."""
+
+    paths: tuple[str, ...]
+    checks: tuple[str, ...]
+    version: re.Pattern[str]  # matches a migration file name; the group 'version' is its number
+
+
+@dataclass(frozen=True)
 class VetAllow:
     """A skill-vet finding a reviewer accepted, until the day it expires."""
 
@@ -139,6 +148,7 @@ class Config:
     criteria_paths: tuple[str, ...]
     dependencies: Dependencies
     security: SecurityPatterns
+    db: Database
     guard: tuple[GuardRule, ...]
     vet_paths: tuple[str, ...]
     vet_allow: tuple[VetAllow, ...]
@@ -205,6 +215,7 @@ def _profile(raw: dict) -> dict:
         "criteria": chosen.get("criteria", {}).get("paths", []),
         "dependencies": {**fallback.get("dependencies", {}), **chosen.get("dependencies", {})},
         "security": {**fallback.get("security", {}), **chosen.get("security", {})},
+        "db": {**fallback.get("db", {}), **chosen.get("db", {})},
     }
 
 
@@ -246,6 +257,28 @@ def _security(raw: dict, profile: dict) -> SecurityPatterns:
         except re.error as exc:
             raise GatejigiError(f"{CONFIG_NAME} 의 security.{key} 정규식 오류: {exc}") from exc
     return SecurityPatterns(**compiled)
+
+
+def _database(raw: dict, profile: dict, checks: dict[str, CheckDef]) -> Database:
+    merged = {**profile["db"], **_table(raw, "db")}
+    names = _globs(merged.get("checks", []), "db.checks")
+    for name in names:
+        if name not in checks:
+            raise GatejigiError(f"{CONFIG_NAME} 의 db.checks 가 가리키는 [checks.{name}] 없음")
+        if name in (*REQUIRED_SLOTS, *SECURITY_CHECKS, REGRESSION):
+            # Listing one here would make it run only when the database changed.
+            raise GatejigiError(f"{CONFIG_NAME} 의 db.checks 에 넣을 수 없는 검사: {name}")
+    paths = _globs(merged.get("paths", []), "db.paths")
+    if names and not paths:
+        raise GatejigiError(f"{CONFIG_NAME} 의 db.checks 에는 db.paths 필요")
+    version = merged.get("version", "")
+    try:
+        compiled = re.compile(version if isinstance(version, str) else "")
+    except re.error as exc:
+        raise GatejigiError(f"{CONFIG_NAME} 의 db.version 정규식 오류: {exc}") from exc
+    if "version" not in compiled.groupindex:
+        raise GatejigiError(f"{CONFIG_NAME} 의 db.version 에는 (?P<version>...) 그룹 필요")
+    return Database(paths, names, compiled)
 
 
 def _day(value: object, where: str) -> str:
@@ -446,6 +479,7 @@ def parse_config(text: str) -> Config:
         criteria_paths=tuple(dict.fromkeys((*criteria_paths(), *profile["criteria"]))),
         dependencies=_dependencies(raw, profile),
         security=_security(raw, profile),
+        db=_database(raw, profile, checks),
         guard=parse_guard(raw),
         vet_paths=vet_paths,
         vet_allow=vet_allow,

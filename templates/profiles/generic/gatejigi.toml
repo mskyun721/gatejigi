@@ -20,5 +20,14 @@ base = "origin/main"
 # argv = ["<테스트 명령>", "{tests}"]
 # build_argv = ["<빌드만 하는 명령>"]   # 선택. base 에서 실패하면 blocked
 
+# DB 코드를 바꿀 때만 필요한 검사. paths 에 걸리는 변경이 없으면 아무것도 요구하지 않음.
+# 바뀌면 checks 의 검사 전부와 WORK.md 의 "## DB 검토" 절이 필수. 예:
+# [db]
+# paths = ["**/db/migration/**", "<쿼리를 정의한 코드 경로>"]
+# checks = ["db-migrate", "db-query"]
+#
+# [checks.db-migrate]
+# argv = ["<빈 DB 와 직전 스키마에 마이그레이션을 적용하는 명령>"]
+
 [risk]
 paths = ["**/auth/**", "**/security/**"]
