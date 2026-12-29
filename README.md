@@ -161,7 +161,7 @@ date = "2026-01-01"
 ### 작업 문서
 
 - 브랜치 이름 `<type>/<name>` 이 `docs/work/<type>/<name>/WORK.md` 를 가리킨다. `<type>` 은 `fix`, `feat`, `refactor`, `chore`.
-- 위험 경로(`gatejigi.toml` 의 `risk.paths`)를 건드리지 않고 로직 변경이 50줄 이하이면 문서 없이 통과한다. `chore` 는 문서가 없다.
+- 위험 경로(`gatejigi.toml` 의 `risk.paths`)를 건드리지 않고 로직 변경이 50줄 이하이면 문서 없이 통과한다. `chore` 는 문서가 없다. `chore` 의 줄 수에는 "사람 확인 필요" 로 하나씩 출력되는 판정 기준·CI 파일을 넣지 않는다.
 - 위험 경로를 바꾸면 문서의 `risk` 가 `high` 여야 한다.
 
 ```markdown

@@ -166,6 +166,18 @@ def test_branch_without_type_gets_a_naming_hint(repo):
     assert any("브랜치 이름을 <type>/<name>" in f for f in result.failures)
 
 
+def test_chore_may_add_long_criteria_files_that_are_confirmed_one_by_one(repo):
+    (repo / ".gitleaksignore").write_text("a.txt:generic-api-key:1\n" * 80)
+    result = judge(repo, branch="chore/setup")
+    assert not any(f.startswith("chore 에 맞지 않는 변경") for f in result.failures)
+    assert any(".gitleaksignore" in a for a in result.acks)
+
+
+def test_long_criteria_files_still_need_a_document_outside_chore(repo):
+    (repo / ".gitleaksignore").write_text("a.txt:generic-api-key:1\n" * 80)
+    assert any(f.startswith("WORK.md 없음") for f in judge(repo, branch="feat/x").failures)
+
+
 def test_chore_with_too_much_logic_fails(repo):
     (repo / "src/new.py").write_text("a = 1\n" * 80)
     result = judge(repo, branch="chore/deps")
