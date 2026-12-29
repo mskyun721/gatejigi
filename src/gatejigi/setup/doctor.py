@@ -8,6 +8,7 @@ from typing import Literal
 from gatejigi import __version__
 from gatejigi.core.config import parse_config
 from gatejigi.core.gate import THREAT_MODEL, threat_model_filled
+from gatejigi.core.git import git
 from gatejigi.hosts import HOSTS, detect_hosts
 from gatejigi.security.skills_lock import LOCK_PATH, check_lock
 from gatejigi.setup.apply import check
@@ -57,6 +58,19 @@ def _managed_files(root: Path) -> Finding:
     if drifted:
         return Finding("warn", "managed-files", "원본과 다름: " + ", ".join(drifted))
     return Finding("ok", "managed-files", f"{len(lock.files)}개 일치")
+
+
+def _git_ignored(root: Path) -> list[Finding]:
+    """Managed files that never reach a commit, so teammates and CI do not get them."""
+    lock = read_lock(root)
+    if lock is None or not (root / ".git").exists():
+        return []
+    ignored = git(root, "check-ignore", "--", LOCK_NAME, *lock.files, check=False).splitlines()
+    if not ignored:
+        return []
+    hint = " (.gitignore 에서 예외로 지정)"
+    message = "git 이 무시해 커밋되지 않음: " + ", ".join(ignored) + hint
+    return [Finding("warn", "git-ignored", message)]
 
 
 def _git_hooks(root: Path) -> Finding:
@@ -215,6 +229,7 @@ def run_doctor(
 ) -> list[Finding]:
     findings, config = _config(root)
     findings.append(_managed_files(root))
+    findings.extend(_git_ignored(root))
     findings.append(_git_hooks(root))
     findings.append(_hosts(which))
     findings.append(_guard(root, which))

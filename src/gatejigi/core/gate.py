@@ -371,6 +371,14 @@ def evaluate(
     acks += signals
 
     key = work_key(branch)
+    if key and key[0] == "chore":
+        # Each of these files is already listed for a person to confirm.
+        confirmed = set(matching(criteria.config.criteria_paths, paths))
+        logic_lines -= sum(
+            count
+            for path, count in lines.items()
+            if path in confirmed and _is_logic(path) and path not in managed
+        )
     if since and untested and not tests and not (key and key[0] == "chore"):
         acks.append(f"테스트 변경 없는 로직 변경: {untested}줄")
     if since and untested and tests and key and key[0] == "refactor":

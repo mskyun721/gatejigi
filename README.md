@@ -39,7 +39,7 @@ gatejigi setup
 - PR 템플릿 틀은 목표, 변경, Test Plan, 사람 확인 필요, 위험 절로 되어 있다. `gatejigi gate` 가 출력한 "사람 확인 필요" 항목을 PR 본문에 옮기는 자리다. 프로젝트에 맞게 고쳐 쓴다. `--no-ci` 를 주면 함께 생략된다.
 - 옵션: `--profile <이름>`, `--host <이름>`, `--no-ci`, `--no-hooks`, `--no-guard`, `--yes`.
 
-적용 후 상태는 `gatejigi doctor` 로 점검한다.
+적용 후 상태는 `gatejigi doctor` 로 점검한다. 프로젝트의 `.gitignore` 가 설치한 파일을 제외하면 `git-ignored` 로 알려 준다.
 
 ## 검사와 판정
 
@@ -161,7 +161,7 @@ date = "2026-01-01"
 ### 작업 문서
 
 - 브랜치 이름 `<type>/<name>` 이 `docs/work/<type>/<name>/WORK.md` 를 가리킨다. `<type>` 은 `fix`, `feat`, `refactor`, `chore`.
-- 위험 경로(`gatejigi.toml` 의 `risk.paths`)를 건드리지 않고 로직 변경이 50줄 이하이면 문서 없이 통과한다. `chore` 는 문서가 없다.
+- 위험 경로(`gatejigi.toml` 의 `risk.paths`)를 건드리지 않고 로직 변경이 50줄 이하이면 문서 없이 통과한다. `chore` 는 문서가 없다. `chore` 의 줄 수에는 "사람 확인 필요" 로 하나씩 출력되는 판정 기준·CI 파일을 넣지 않는다.
 - 위험 경로를 바꾸면 문서의 `risk` 가 `high` 여야 한다.
 
 ```markdown
@@ -328,6 +328,8 @@ gatejigi verify --write-baseline   # 스캐너가 지금 찾은 지적을 기준
 ### 비밀 스캐너
 
 비밀 스캔은 [gitleaks](https://github.com/gitleaks/gitleaks) 를 쓴다. 로컬에는 직접 설치한다(macOS: `brew install gitleaks`). CI workflow 는 고정된 버전을 체크섬 확인 후 설치한다.
+
+잘못 잡힌 항목은 `.gitleaksignore` 에 `<경로>:<규칙>:<줄>` 로 적는다. 이 파일의 변경은 "사람 확인 필요" 다.
 
 ## guard hook
 

@@ -20,6 +20,7 @@ def run_command(
     log_path: Path,
     *,
     argv: tuple[str, ...] | None = None,
+    cwd: Path | None = None,
 ) -> CheckResult:
     """Run one check without a shell. A check that could not run is blocked, never passed."""
     command = list(argv or check.argv)
@@ -29,7 +30,7 @@ def run_command(
         # Its own process group, so a timeout can stop whatever the check started.
         proc = subprocess.Popen(  # noqa: S603
             command,
-            cwd=root,
+            cwd=cwd or root,
             stdin=subprocess.DEVNULL,
             stdout=subprocess.PIPE,
             stderr=subprocess.STDOUT,

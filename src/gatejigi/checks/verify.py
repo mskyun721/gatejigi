@@ -27,6 +27,7 @@ from gatejigi.errors import GatejigiError
 
 TREE_PLACEHOLDER = "{tree}"
 CONFLICTS = "conflicts"
+SECRETS = "secrets"
 CONFLICTS_HASH = "builtin:conflicts:1"
 
 
@@ -57,13 +58,16 @@ def _run_once(root: Path, check: CheckDef, log_path: Path, baseline: Baseline) -
         if snapshot:
             tree_dir.mkdir()
             export_tree(root, tree_dir)
+        # The secret scanner's ignore list names files by project path, which only matches when it
+        # runs inside the snapshot.
+        inside = snapshot and check.id == SECRETS and not check.sarif
         argv = tuple(
-            str(tree_dir)
+            ("." if inside else str(tree_dir))
             if arg == TREE_PLACEHOLDER
             else arg.replace(SARIF_PLACEHOLDER, str(sarif_path))
             for arg in check.argv
         )
-        result = run_command(root, check, log_path, argv=argv)
+        result = run_command(root, check, log_path, argv=argv, cwd=tree_dir if inside else None)
         if not check.sarif:
             return result
         return judge_scan(
