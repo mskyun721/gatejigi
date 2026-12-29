@@ -5,7 +5,7 @@ import fnmatch
 import json
 import shutil
 import subprocess
-import sys
+import tempfile
 from dataclasses import asdict
 from datetime import UTC, datetime
 from pathlib import Path
@@ -23,6 +23,7 @@ from gatejigi.evals.baseline import (
     update_baseline,
 )
 from gatejigi.evals.cases import Case, load_cases, select, tags_for
+from gatejigi.evals.compare import Difference, compare, describe, prepare, recommend
 from gatejigi.evals.grade import CaseScore, score_case
 from gatejigi.hosts import HOSTS, eval_hosts
 from gatejigi.hosts.base import EvalReport, EvalRequest
@@ -63,18 +64,26 @@ def _changed(root: Path, base_name: str | None) -> tuple[tuple[str, ...], str | 
     return tags_for(changed_paths(root, since)), based, notes
 
 
+def _out_dir(root: Path) -> Path:
+    stamp = datetime.now(UTC).strftime("%Y%m%dT%H%M%SZ")
+    path = safe_dest(root, f"{STATE_DIR}/evals/{stamp}")
+    path.mkdir(parents=True, exist_ok=True)
+    return path
+
+
 def _run_host(
-    root: Path, args: argparse.Namespace, tags: tuple[str, ...]
-) -> tuple[EvalReport, Path]:
+    root: Path,
+    args: argparse.Namespace,
+    tags: tuple[str, ...],
+    out_dir: Path,
+    max_cost_usd: float | None,
+) -> EvalReport:
     name = args.host or next(iter(eval_hosts()), "")
     spec = HOSTS.get(name)
     if spec is None or spec.evals is None:
         raise GatejigiError("평가 명령을 지원하는 호스트를 --host 로 지정")
     if shutil.which(spec.executable) is None:
         raise GatejigiError(f"{spec.executable} 실행 파일 없음: 평가를 실행할 수 없음")
-    stamp = datetime.now(UTC).strftime("%Y%m%dT%H%M%SZ")
-    out_dir = safe_dest(root, f"{STATE_DIR}/evals/{stamp}")
-    out_dir.mkdir(parents=True, exist_ok=True)
     request = EvalRequest(
         root=root,
         out_dir=out_dir,
@@ -82,7 +91,7 @@ def _run_host(
         case=args.case or "",
         runs=args.runs,
         model=args.model or "",
-        max_cost_usd=args.max_cost_usd,
+        max_cost_usd=max_cost_usd,
     )
     code = execute([spec.executable, *spec.evals.argv(request)], root)
     result = out_dir / spec.evals.result_name
@@ -92,7 +101,7 @@ def _run_host(
         data = json.loads(result.read_text("utf-8"))
     except ValueError as exc:
         raise GatejigiError(f"평가 결과가 JSON 이 아님: {result}") from exc
-    return spec.evals.parse(data), out_dir
+    return spec.evals.parse(data)
 
 
 def _score(
@@ -144,11 +153,86 @@ def _line(v: Verdict) -> str:
     return f"{text} — {v.note}" if v.note else text
 
 
+def _side(d: CaseScore | None) -> dict | None:
+    return None if d is None else {k: v for k, v in asdict(d).items() if k != "name"}
+
+
+def _compare_document(differences: list[Difference], reports: list[EvalReport], what: str) -> dict:
+    return {
+        "schema": RESULT_SCHEMA,
+        "compared": what,
+        "model": reports[0].model,
+        "host_version": reports[0].host_version,
+        "cost_usd": sum(r.cost_usd for r in reports),
+        "partial": "; ".join(r.partial for r in reports if r.partial),
+        "cases": {
+            d.name: {"status": d.status, "before": _side(d.before), "after": _side(d.after)}
+            for d in differences
+        },
+    }
+
+
+def _compare(root: Path, args: argparse.Namespace) -> int:
+    if args.drop and args.base:
+        raise GatejigiError("--drop 은 현재 트리끼리 비교함: --base 와 함께 쓸 수 없음")
+    config = read_worktree_config(root)
+    name = args.base or (config[0].base if config else DEFAULT_BASE)
+    since = None if args.drop else merge_base(root, name)
+    if since is None and not args.drop:
+        raise GatejigiError(f"base {name} 를 찾을 수 없음")
+    margin = args.allowed_drop
+    if margin is None:
+        margin = parse_baseline(_worktree_baseline(root)).allowed_drop
+    with tempfile.TemporaryDirectory() as tmp:
+        before, after, dropped = prepare(root, Path(tmp), since, args.drop)
+        changed = dropped if args.drop else changed_paths(root, since)
+        # A dropped folder is named with a trailing slash; any file in it selects its tag.
+        about = tags_for([f"{p}x" if p.endswith("/") else p for p in changed])
+        cases = load_cases(after)
+        tags = tuple(args.tag) or (() if args.case else about)
+        if not tags and not args.case:
+            raise GatejigiError("비교할 스킬·agent·hook 변경 없음: --tag 또는 --case 로 지정")
+        selected = select(cases, tags)
+        if args.case:
+            selected = [c for c in selected if fnmatch.fnmatchcase(c.name, args.case)]
+        if not selected:
+            raise GatejigiError("조건에 맞는 케이스 없음")
+        out_dir, host = _out_dir(root), args.host or next(iter(eval_hosts()), "")
+        reports, scores, left = [], [], args.max_cost_usd
+        for side, plugin in (("before", before), ("after", after)):
+            if left is not None and left <= 0:
+                raise GatejigiError("비용 상한에 닿아 비교를 끝내지 못함")
+            folder = out_dir / side
+            folder.mkdir(exist_ok=True)
+            report = _run_host(plugin, args, tags, folder, left)
+            reports.append(report)
+            scores.append(_score(after, report, cases, host, args.keep_temp))
+            left = None if left is None else left - report.cost_usd
+    what = f"{', '.join(args.drop)} 제거" if args.drop else f"{name} 대 현재"
+    differences = compare(scores[0], scores[1], [c.name for c in selected], margin)
+    document = _compare_document(differences, reports, what)
+    target = Path(args.out) if args.out else out_dir / RESULT_NAME
+    target.write_text(json.dumps(document, ensure_ascii=False, indent=2) + "\n", "utf-8")
+    print(f"비교: {what} (허용 폭 {margin:g})")
+    print(f"결과: {target} (비용 ${document['cost_usd']:.2f})")
+    for difference in differences:
+        print("\n".join(describe(difference)))
+    if about and all(set(c.tags) & set(about) for c in selected):
+        print("음성 대조 없음: 이 변경과 무관한 케이스도 --tag 로 함께 실행하는 것을 권장")
+    if any(p.startswith("src/") for p in changed):
+        print("src/ 변경은 비교되지 않음: 두 쪽 모두 PATH 의 gatejigi 를 사용")
+    advice, code = recommend(differences)
+    if document["partial"]:
+        print(f"실행이 중간에 멈춤: {document['partial']}")
+        advice, code = "미완: 끝나지 않은 실행 있음", 2
+    print(f"권고: {advice}")
+    return code
+
+
 def cmd_eval(args: argparse.Namespace) -> int:
-    if args.action == "compare":
-        print("미구현: eval compare (P3 잔여)", file=sys.stderr)
-        return 2
     root = Path(args.root).resolve()
+    if args.action == "compare":
+        return _compare(root, args)
     baseline_text = _worktree_baseline(root)
     notes: list[str] = []
     if args.action == "check":
@@ -178,7 +262,8 @@ def cmd_eval(args: argparse.Namespace) -> int:
                 print("실행할 케이스 없음")
                 return 0
             raise GatejigiError("조건에 맞는 케이스 없음")
-        report, out_dir = _run_host(root, args, tags)
+        out_dir = _out_dir(root)
+        report = _run_host(root, args, tags, out_dir, args.max_cost_usd)
         host = args.host or eval_hosts()[0]
         scores = _score(root, report, cases, host, args.keep_temp)
         document = _document(report, scores, host)

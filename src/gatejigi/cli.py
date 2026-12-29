@@ -102,7 +102,7 @@ def _build_parser() -> argparse.ArgumentParser:
             p.add_argument(
                 "action",
                 choices=EVAL_ACTIONS,
-                help="run: 실행 후 기준선과 비교, check: 저장된 결과를 비교, compare: 준비 중",
+                help="run: 실행 후 기준선 판정, check: 저장된 결과 판정, compare: 수정 전후 비교",
             )
             p.add_argument("--tag", action="append", default=[], help="이 태그의 케이스만 실행")
             p.add_argument("--case", help="케이스 이름 glob")
@@ -111,7 +111,14 @@ def _build_parser() -> argparse.ArgumentParser:
                 action="store_true",
                 help="base 이후 바뀐 스킬·agent·hook 의 케이스만 실행, 기준선은 base 에서 읽음",
             )
-            p.add_argument("--base", help="--changed 의 비교 기준 revision")
+            p.add_argument("--base", help="--changed 와 compare 의 비교 기준 revision")
+            p.add_argument(
+                "--drop",
+                action="append",
+                default=[],
+                metavar="경로[:줄[-줄]]",
+                help="compare: 현재 트리에서 이 파일이나 줄을 뺀 것과 비교",
+            )
             p.add_argument("--runs", type=int, help="케이스당 실행 횟수 (기본: 케이스 설정)")
             p.add_argument("--model", help="모든 케이스에 쓸 모델")
             p.add_argument("--max-cost-usd", type=float, help="비용 상한(USD)")

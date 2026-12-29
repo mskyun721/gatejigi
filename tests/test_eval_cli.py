@@ -16,6 +16,7 @@ from gatejigi.evals.baseline import (
     parse_baseline,
     update_baseline,
 )
+from gatejigi.evals.compare import Difference, compare, recommend
 from gatejigi.evals.grade import CaseScore
 from gatejigi.hosts import HOSTS
 from gatejigi.hosts.base import EvalRequest
@@ -337,6 +338,118 @@ def test_check_judges_a_saved_result_without_running_anything(
     assert main(["eval", "check", "--root", str(plugin), "--result", str(tmp_path / "no")]) == 1
 
 
-def test_compare_is_reported_as_not_built(capsys):
-    assert main(["eval", "compare"]) == 2
-    assert "미구현: eval compare" in capsys.readouterr().err
+# --- comparing two versions of the instructions
+
+
+def arms(monkeypatch, *results):
+    """The host answers with one result per call; records what each plugin folder held."""
+    seen, queue = [], list(results)
+
+    def execute(argv, cwd):
+        skill = cwd / "skills/tdd/SKILL.md"
+        case = cwd / "evals/one/case.yaml"
+        seen.append((argv, skill.read_text() if skill.is_file() else None, case.read_text()))
+        with open(argv[argv.index("--json") + 1], "w", encoding="utf-8") as handle:
+            json.dump(queue.pop(0), handle)
+        return 0
+
+    monkeypatch.setattr(commands, "execute", execute)
+    return seen
+
+
+@pytest.fixture
+def changed_plugin(plugin):
+    (plugin / "evals/one/checks.json").unlink()
+    (plugin / "skills/tdd").mkdir(parents=True)
+    (plugin / "skills/tdd/SKILL.md").write_text("a\nb\nc\n")
+    publish(plugin)
+    (plugin / "skills/tdd/SKILL.md").write_text("a\nB\nc\n")
+    (plugin / "evals/one/case.yaml").write_text("name: one\ntags: [skill-tdd]\n# new task\n")
+    return plugin
+
+
+def test_compare_runs_the_present_cases_against_both_versions(changed_plugin, monkeypatch, capsys):
+    before = host_result({"one": three(False)}, cost=2.0)
+    seen = arms(monkeypatch, before, host_result({"one": three()}, cost=1.0))
+    args = ["eval", "compare", "--root", str(changed_plugin), "--max-cost-usd", "5"]
+    assert main(args) == 0
+    out = capsys.readouterr().out
+    assert [skill for _, skill, _ in seen] == ["a\nb\nc\n", "a\nB\nc\n"]
+    assert all("# new task" in case for _, _, case in seen)
+    budgets = [argv[argv.index("--max-cost-usd") + 1] for argv, _, _ in seen]
+    assert budgets == ["5", "3"]  # the second side gets what the first one left
+    assert "[나아짐] one 전 0.00" in out and "g: 통과 0회 → 3회" in out
+    assert "권고: 채택" in out and "비용 $3.00" in out and "음성 대조 없음" in out
+    saved = json.loads(next((changed_plugin / ".gatejigi/evals").glob("*/result.json")).read_text())
+    assert saved["cases"]["one"]["status"] == "better"
+    assert (changed_plugin / "skills/tdd/SKILL.md").read_text() == "a\nB\nc\n"
+
+
+def test_compare_can_take_lines_out_of_the_present_tree(changed_plugin, monkeypatch, capsys):
+    drop = "skills/tdd/SKILL.md:2-3"
+    seen = arms(monkeypatch, host_result({"one": three()}), host_result({"one": three(False)}))
+    assert main(["eval", "compare", "--root", str(changed_plugin), "--drop", drop]) == 1
+    assert [skill for _, skill, _ in seen] == ["a\nB\nc\n", "a\n"]
+    out = capsys.readouterr().out
+    assert f"비교: {drop} 제거" in out and "[나빠짐] one" in out and "권고: 기각" in out
+    seen = arms(monkeypatch, host_result({"one": three()}), host_result({"one": three()}))
+    assert main(["eval", "compare", "--root", str(changed_plugin), "--drop", "skills/tdd"]) == 2
+    assert [skill for _, skill, _ in seen] == ["a\nB\nc\n", None]
+
+
+@pytest.mark.parametrize(
+    "extra",
+    [
+        ["--drop", "skills/tdd/SKILL.md:9"],
+        ["--drop", "skills/tdd/SKILL.md:2-1"],
+        ["--drop", "skills/none.md"],
+        ["--drop", "../outside"],
+        ["--drop", "evals/one/case.yaml"],
+        ["--drop", "skills/tdd", "--base", "origin/main"],
+        ["--base", "no-such-revision"],
+        ["--case", "no-such-case"],
+    ],
+)
+def test_compare_refuses_what_it_cannot_compare(changed_plugin, monkeypatch, capsys, extra):
+    seen = arms(monkeypatch)
+    assert main(["eval", "compare", "--root", str(changed_plugin), *extra]) == 1
+    assert capsys.readouterr().err.startswith("오류:") and seen == []
+
+
+def test_compare_without_instruction_changes_asks_for_a_case(plugin, monkeypatch, capsys):
+    publish(plugin)
+    seen = arms(monkeypatch)
+    assert main(["eval", "compare", "--root", str(plugin)]) == 1
+    assert "변경 없음" in capsys.readouterr().err and seen == []
+
+
+def test_compare_stopped_by_the_host_gives_no_advice(changed_plugin, monkeypatch, capsys):
+    stopped = host_result({"one": three()}, partial=True)
+    arms(monkeypatch, host_result({"one": three(False)}), stopped)
+    assert main(["eval", "compare", "--root", str(changed_plugin)]) == 2
+    assert "권고: 미완" in capsys.readouterr().out
+
+
+def status(before, after):
+    return compare([before], [after], ["a"], 0.15)[0].status
+
+
+def test_no_difference_is_not_the_same_as_not_tested():
+    assert status(score("a", 1, 1, 1), score("a", 1, 1, 1)) == "untested"
+    assert status(score("a", 0, 0, 0), score("a", 0, 0, 0)) == "untested"
+    assert status(score("a", 0.5, 0.5, 0.5), score("a", 0.6, 0.6, 0.6)) == "same"
+    assert status(score("a", 0.85, 0.85, 0.85), score("a", 1, 1, 1)) == "same"  # at the margin
+    assert status(score("a", 0.5, 0.5, 0.5), score("a", 1, 1, 1)) == "better"
+    assert status(score("a", 0, 0), score("a", 1, 1)) == "unjudged"
+    assert status(score("a", 0, 0, 0, errors=1), score("a", 1, 1, 1)) == "unjudged"
+    assert compare([], [score("a", 1, 1, 1)], ["a"], 0.15)[0].status == "unjudged"
+
+
+def test_advice_follows_every_case():
+    def advice(*statuses):
+        return recommend([Difference(s, s, None, None) for s in statuses])
+
+    assert advice("better", "same", "untested") == ("채택", 0)
+    assert advice("better", "worse")[0].startswith("일부만 채택") and advice("worse")[1] == 1
+    assert advice("same", "untested")[0].startswith("효과 확인 안 됨")
+    assert advice("untested")[1] == 2 and advice("better", "unjudged")[1] == 2 and advice()[1] == 2
