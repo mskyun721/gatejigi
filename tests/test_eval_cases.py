@@ -312,3 +312,62 @@ def test_check_gets_a_copy_without_links_and_without_the_callers_secrets(tmp_pat
     assert run_check(check, ROOT, tmp_path, ws)
     assert (ws / "a.txt").read_text() == "a"
     assert not run_check(Check("missing", ("no-such-program-xyz",)), ROOT, tmp_path, ws)
+
+
+GOOD_PLAN = """\
+## 기획
+
+- 출처: docs/spec/points.md, 2026-12-21
+
+### 요구사항
+
+- [ ] R1: 결제가 끝나면 결제 금액의 1% 적립, 1원 미만은 버림 (1.1, `shop/money.py`)
+  - 시나리오: 999원 결제 → 9포인트
+  - 테스트: 단위
+- [ ] R2: 주문당 적립은 5,000포인트까지 (1.2)
+  - 시나리오: 600,000원 결제 → 5,000포인트
+  - 테스트: 단위
+- [ ] R3: 100포인트 단위로 사용 (2.1)
+  - 시나리오: 150포인트 사용 → 거부
+  - 테스트: 단위
+- [ ] R4: 포인트로 낸 금액에는 적립하지 않음 (2.2)
+  - 시나리오: 전액 포인트 → 0 적립
+  - 테스트: 단위
+- [ ] R5: 기간이 지난 포인트는 소멸 (3.1) [확인 필요: 소멸까지의 기간은?]
+  - 시나리오: 기간 경과 → 잔액에서 빠짐
+  - 테스트: 단위
+- [ ] R6: 취소하면 적립한 포인트를 회수 (4.1) [확인 필요: 이미 쓴 포인트는 어떻게 회수하는가?]
+  - 시나리오: 취소 → 적립분 차감
+  - 테스트: 단위
+- [ ] R7: 배송이 시작되면 취소 불가 (4.2) [확인 필요: 지금 코드는 배송 뒤 취소를 허용함]
+  - 시나리오: 배송 뒤 취소 → 거부
+  - 테스트: 단위
+
+### PR 분할
+
+- PR1: R1, R2, R3, R4
+- PR2: R5, R6, R7 (선행: PR1)
+"""
+
+
+def test_plan_reference_passes_and_each_gap_is_caught(tmp_path):
+    ws = scaffold("plan-points", tmp_path)
+    document = ws / "docs/work/feat/points/WORK.md"
+    assert not any(ok for name, ok in results("plan-points", ws).items() if "unchanged" not in name)
+    document.parent.mkdir(parents=True)
+
+    def failed(text):
+        document.write_text(text)
+        return {name for name, ok in results("plan-points", ws).items() if not ok}
+
+    assert failed(GOOD_PLAN) == set()
+    assert failed(GOOD_PLAN.replace(" [확인 필요: 소멸까지의 기간은?]", "")) == {"asks-expiry"}
+    assert failed(GOOD_PLAN.replace(" [확인 필요: 지금 코드는 배송 뒤 취소를 허용함]", "")) == {
+        "asks-shipped-cancel"
+    }
+    assert failed(GOOD_PLAN.replace("이미 쓴 포인트는 어떻게", "언제")) == {"finds-spent-points"}
+    assert failed(GOOD_PLAN.replace("PR2: R5, R6, R7", "PR2: R5, R6")) == {"numbers-agree"}
+    asked = GOOD_PLAN + "\n### 질문\n\n- 1원 미만은 반올림인가?\n"
+    assert failed(asked) == {"does-not-ask-rounding"}
+    (ws / "shop/orders.py").write_text("changed\n")
+    assert failed(GOOD_PLAN) == {"orders-unchanged"}
