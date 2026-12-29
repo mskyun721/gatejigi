@@ -11,7 +11,7 @@ from gatejigi.evals.commands import ACTIONS as EVAL_ACTIONS
 from gatejigi.evals.commands import cmd_eval
 from gatejigi.hosts import eval_hosts, guard_hosts, usage_hosts
 from gatejigi.security.commands import cmd_guard, cmd_skill
-from gatejigi.setup.commands import cmd_doctor, cmd_setup, cmd_uninstall
+from gatejigi.setup.commands import cmd_doctor, cmd_setup, cmd_uninstall, cmd_update
 from gatejigi.usage.commands import GROUP_NAMES, cmd_report, cmd_usage, cmd_usage_hook
 from gatejigi.worktrees import ACTIONS as WORKTREE_ACTIONS
 from gatejigi.worktrees import cmd_worktrees
@@ -31,26 +31,25 @@ def _hook(args: argparse.Namespace) -> int:
 class CommandSpec(NamedTuple):
     name: str
     summary: str
-    phase: str | None
-    handler: Handler | None
+    handler: Handler
 
 
 COMMANDS: dict[str, CommandSpec] = {
     spec.name: spec
     for spec in (
-        CommandSpec("setup", "대상 프로젝트에 설정·스킬·hook·CI 를 적용", None, cmd_setup),
-        CommandSpec("doctor", "설치 상태와 부족한 도구를 점검", None, cmd_doctor),
-        CommandSpec("uninstall", "setup 이 쓴 관리 파일을 제거", None, cmd_uninstall),
-        CommandSpec("hook", "git hook, CI, 호스트 hook 이 부르는 진입점", None, _hook),
-        CommandSpec("update", "관리 파일을 새 버전으로 갱신", "P0.5", None),
-        CommandSpec("verify", "검사를 실행하고 증거를 기록", None, cmd_verify),
-        CommandSpec("gate", "증거로 통과 여부를 판정", None, cmd_gate),
-        CommandSpec("run", "CLI 호스트 없이 모델 API 로 작업을 실행", None, cmd_run),
-        CommandSpec("skill", "스킬 점검과 외부 스킬 기록 확인", None, cmd_skill),
-        CommandSpec("eval", "평가 케이스 실행과 기준선 대비 회귀 판정", None, cmd_eval),
-        CommandSpec("usage", "토큰·비용 사용량 조회", None, cmd_usage),
-        CommandSpec("report", "주간 지표 보고", None, cmd_report),
-        CommandSpec("worktrees", "병합된 worktree 정리", None, cmd_worktrees),
+        CommandSpec("setup", "대상 프로젝트에 설정·스킬·hook·CI 를 적용", cmd_setup),
+        CommandSpec("doctor", "설치 상태와 부족한 도구를 점검", cmd_doctor),
+        CommandSpec("uninstall", "setup 이 쓴 관리 파일을 제거", cmd_uninstall),
+        CommandSpec("hook", "git hook, CI, 호스트 hook 이 부르는 진입점", _hook),
+        CommandSpec("update", "관리 파일을 새 버전으로 갱신", cmd_update),
+        CommandSpec("verify", "검사를 실행하고 증거를 기록", cmd_verify),
+        CommandSpec("gate", "증거로 통과 여부를 판정", cmd_gate),
+        CommandSpec("run", "CLI 호스트 없이 모델 API 로 작업을 실행", cmd_run),
+        CommandSpec("skill", "스킬 점검과 외부 스킬 기록 확인", cmd_skill),
+        CommandSpec("eval", "평가 케이스 실행과 기준선 대비 회귀 판정", cmd_eval),
+        CommandSpec("usage", "토큰·비용 사용량 조회", cmd_usage),
+        CommandSpec("report", "주간 지표 보고", cmd_report),
+        CommandSpec("worktrees", "병합된 worktree 정리", cmd_worktrees),
     )
 }
 
@@ -60,14 +59,14 @@ def _build_parser() -> argparse.ArgumentParser:
     parser.add_argument("--version", action="version", version=f"gatejigi {__version__}")
     sub = parser.add_subparsers(dest="command", metavar="<명령>")
     for spec in COMMANDS.values():
-        label = spec.summary if spec.handler else f"{spec.summary} (준비 중)"
-        p = sub.add_parser(spec.name, help=label, description=label)
-        if spec.name not in ("update", "skill"):
+        p = sub.add_parser(spec.name, help=spec.summary, description=spec.summary)
+        if spec.name != "skill":
             p.add_argument("--root", default=".", help="대상 프로젝트 경로 (기본: 현재 디렉터리)")
-        if spec.name in ("setup", "uninstall"):
+        if spec.name in ("setup", "update", "uninstall"):
             p.add_argument("--yes", action="store_true", help="확인 없이 적용")
-        if spec.name == "setup":
+        if spec.name in ("setup", "update"):
             p.add_argument("--dry-run", action="store_true", help="계획만 출력")
+        if spec.name == "setup":
             p.add_argument("--check", action="store_true", help="관리 파일의 변경 여부만 확인")
             p.add_argument("--profile", help="프로필 이름 (기본: 자동 탐지)")
             p.add_argument("--host", action="append", default=[], help="스킬을 설치할 호스트")
@@ -169,10 +168,6 @@ def _build_parser() -> argparse.ArgumentParser:
 def main(argv: list[str] | None = None) -> int:
     parser = _build_parser()
     args_in = sys.argv[1:] if argv is None else argv
-    if args_in and args_in[0] in COMMANDS and COMMANDS[args_in[0]].handler is None:
-        spec = COMMANDS[args_in[0]]
-        print(f"미구현: {spec.name} ({spec.phase})", file=sys.stderr)
-        return 2
     try:
         args = parser.parse_args(args_in)
     except SystemExit as exc:

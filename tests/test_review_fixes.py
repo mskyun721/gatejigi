@@ -83,12 +83,12 @@ def test_deleted_lock_is_rebuilt_by_setup(project):
 def test_ci_template_with_unset_install_source_is_not_installed(project, capsys, monkeypatch):
     from gatejigi.setup import plan
 
-    real = plan._render
+    real = plan.render
 
-    def render(source, det):
-        return real(source, det).replace(b"mskyun721/gatejigi", plan.UNSET_SOURCE)
+    def render(source, **values):
+        return real(source, **values).replace(b"mskyun721/gatejigi", plan.UNSET_SOURCE)
 
-    monkeypatch.setattr(plan, "_render", render)
+    monkeypatch.setattr(plan, "render", render)
     assert setup(project) == 0
     assert not (project / ".github/workflows/gatejigi.yml").exists()
     assert "설치 주소" in capsys.readouterr().out

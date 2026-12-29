@@ -11,6 +11,7 @@ from gatejigi.setup.doctor import render_findings, run_doctor
 from gatejigi.setup.lock import LOCK_NAME, Lock, read_lock, write_lock
 from gatejigi.setup.permissions import read_permissions, render_suggestions
 from gatejigi.setup.plan import build_plan, has_changes, render_plan
+from gatejigi.setup.update import apply_update, plan_update, render_update
 
 
 def confirm(question: str, assume_yes: bool) -> bool:
@@ -45,6 +46,10 @@ def cmd_setup(args: argparse.Namespace) -> int:
     suggestions = render_suggestions(read_permissions(root, hosts))
     if suggestions:
         print(suggestions)
+    if lock and lock.gatejigi_version != __version__:
+        print(
+            f"관리 파일은 {lock.gatejigi_version} 의 것: gatejigi update 로 {__version__} 에 맞춤"
+        )
     if args.dry_run:
         return 0
     changing = has_changes(actions)
@@ -53,7 +58,8 @@ def cmd_setup(args: argparse.Namespace) -> int:
         return 0
 
     new_lock = Lock(
-        gatejigi_version=__version__,
+        # Moving an installation to another version is what update does.
+        gatejigi_version=lock.gatejigi_version if lock else __version__,
         files=dict(lock.files) if lock else {},
         gitignore_lines=list(lock.gitignore_lines) if lock else [],
     )
@@ -71,6 +77,27 @@ def cmd_setup(args: argparse.Namespace) -> int:
     for action in actions:
         if action.status == "conflict":
             print(f"건드리지 않음: {action.dest} ({action.reason})")
+    print("적용 완료")
+    print(render_findings(run_doctor(root)))
+    return 0
+
+
+def cmd_update(args: argparse.Namespace) -> int:
+    root = Path(args.root)
+    lock = read_lock(root)
+    if lock is None:
+        raise GatejigiError(f"{LOCK_NAME} 없음: gatejigi setup 을 먼저 실행")
+    plan = plan_update(root, lock)
+    print(render_update(plan))
+    if args.dry_run:
+        return 0
+    if not plan.writes and plan.lock == lock:
+        print("변경 없음")
+        return 0
+    if not confirm("적용할까요?", args.yes):
+        print("취소함")
+        return 0
+    apply_update(root, plan, lock)
     print("적용 완료")
     print(render_findings(run_doctor(root)))
     return 0
