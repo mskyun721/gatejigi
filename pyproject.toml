@@ -32,10 +32,11 @@ packages = ["src/gatejigi"]
 "templates" = "gatejigi/_data/templates"
 
 [dependency-groups]
-dev = ["pytest", "ruff"]
+dev = ["pytest", "pytest-xdist", "ruff"]
 
 [tool.pytest.ini_options]
 testpaths = ["tests"]
+addopts = "-n auto"
 
 [tool.ruff]
 line-length = 100

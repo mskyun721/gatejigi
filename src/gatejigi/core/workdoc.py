@@ -4,7 +4,7 @@ from dataclasses import dataclass
 from gatejigi.errors import GatejigiError
 
 WORK_TYPES = ("fix", "feat", "refactor", "chore")
-WORK_FIELDS = ("type", "risk", "risk_reason", "base")
+WORK_FIELDS = ("type", "risk", "risk_reason", "base", "escaped_from")
 RISK_LEVELS = ("low", "high")
 _BRANCH = re.compile(r"^(?P<type>[a-z]+)/(?P<name>[A-Za-z0-9][A-Za-z0-9._-]*)$")
 
@@ -15,6 +15,7 @@ class WorkDoc:
     risk: str
     risk_reason: str
     base: str
+    escaped_from: str = ""  # the work whose checks let this defect through
     threats: int = 0  # misuse cases listed in the threat model section
 
 
@@ -76,10 +77,14 @@ def parse_workdoc(text: str) -> WorkDoc:
     reason = fields.get("risk_reason", "")
     if risk == "high" and not reason:
         raise GatejigiError("WORK.md 의 risk: high 에는 risk_reason 필요")
+    escaped = fields.get("escaped_from", "")
+    if escaped and (fields["type"] != "fix" or work_key(escaped) is None):
+        raise GatejigiError("WORK.md 의 escaped_from 은 fix 에서만, <유형>/<이름> 형식으로 지정")
     return WorkDoc(
         type=fields["type"],
         risk=risk,
         risk_reason=reason,
         base=fields.get("base", ""),
+        escaped_from=escaped,
         threats=_count_threats(text),
     )

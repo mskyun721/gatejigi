@@ -8,6 +8,7 @@ from gatejigi.resources import data_root
 _KINDS = {
     "input_tokens": "input",
     "cache_creation_input_tokens": "cache_write",
+    "cache_creation_1h_input_tokens": "cache_write_1h",
     "cache_read_input_tokens": "cache_read",
     "output_tokens": "output",
 }
@@ -24,4 +25,5 @@ def request_cost(price: dict, usage: dict[str, int]) -> float:
     long = price.get("long")
     if long and prompt > long["above"]:
         price = long
+    price = {"cache_write_1h": 2 * price["input"], **price}
     return sum(usage.get(key, 0) * price[kind] for key, kind in _KINDS.items()) / 1_000_000

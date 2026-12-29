@@ -1,4 +1,4 @@
-from collections.abc import Callable, Sequence
+from collections.abc import Callable, Iterable, Sequence
 from dataclasses import dataclass
 from pathlib import Path
 from typing import Literal
@@ -85,6 +85,44 @@ class EvalCodec:
 
 
 @dataclass(frozen=True)
+class Transcript:
+    path: Path
+    agent: str  # who answered: the main session or a subagent's name
+    run: str  # tells the transcripts of one session apart, empty for the main one
+
+
+@dataclass(frozen=True)
+class UsageEvent:
+    session: str
+    cwd: str
+    transcripts: tuple[Transcript, ...]
+    answered: bool  # the model must have answered by now, so finding no usage is a problem
+
+
+@dataclass(frozen=True)
+class Response:
+    """One answer of a model. A counter the host did not report is None, not 0."""
+
+    id: str
+    at: str
+    model: str
+    branch: str
+    input: int | None
+    output: int | None
+    cache_read: int | None
+    cache_write: int | None  # every cache write, the one-hour part included
+    cache_write_1h: int | None
+
+
+@dataclass(frozen=True)
+class UsageCodec:
+    parse: Callable[[object], UsageEvent | None]
+    read: Callable[[Path], Iterable[Response]]
+    warn: Callable[[str], str]  # message -> text the host shows to the user
+    registered: Callable[[str], bool]  # does this settings text call the usage hook?
+
+
+@dataclass(frozen=True)
 class HostSpec:
     name: str
     executable: str
@@ -94,3 +132,4 @@ class HostSpec:
     guard_note: str = ""  # why there is no guard hook for this host
     permissions: Permissions | None = None
     evals: EvalCodec | None = None
+    usage: UsageCodec | None = None

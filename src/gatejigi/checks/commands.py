@@ -16,7 +16,7 @@ from gatejigi.core.config import (
     parse_config,
     read_worktree_config,
 )
-from gatejigi.core.evidence import Evidence, append_run
+from gatejigi.core.evidence import Evidence, append_gate, append_run
 from gatejigi.core.gate import GateResult, evaluate
 from gatejigi.core.git import STATE_DIR, current_branch, require_top_level
 from gatejigi.core.notes import location
@@ -27,6 +27,10 @@ from gatejigi.core.workdoc import work_key
 def _work_label(branch: str | None) -> str | None:
     key = work_key(branch)
     return "/".join(key) if key else None
+
+
+def _now() -> str:
+    return datetime.now(UTC).isoformat(timespec="seconds")
 
 
 def _render_evidence(evidence: Evidence) -> str:
@@ -140,7 +144,7 @@ def _verify(
     root: Path, criteria: Criteria, only: list[str], branch: str | None, prove: bool = False
 ) -> tuple[int, Evidence]:
     evidence = run_verify(root, criteria, only=only, prove=prove)
-    append_run(root, evidence, _work_label(branch), datetime.now(UTC).isoformat(timespec="seconds"))
+    append_run(root, evidence, _work_label(branch), _now(), partial=bool(only))
     print(_render_evidence(evidence))
     quarantined = {q.check for q in criteria.config.quarantine}
     failing = [
@@ -189,6 +193,7 @@ def cmd_gate(args: argparse.Namespace) -> int:
     criteria = load_criteria(root, args.base)
     branch = args.branch or current_branch(root)
     result = evaluate(root, criteria, branch=branch, ci=args.ci)
+    append_gate(root, result.verdict, result.signals, _work_label(branch), _now())
     print(gate_json(result) if args.format == "json" else render_gate(result))
     return EXIT_CODES[result.verdict]
 
@@ -242,6 +247,8 @@ def cmd_hook(args: argparse.Namespace) -> int:
         return _ci(root)
     criteria = load_criteria(root)
     # A push goes through when nothing failed. Checks that could not run are shown, not hidden.
-    result = evaluate(root, criteria, branch=current_branch(root), ci=False, pushing=True)
+    branch = current_branch(root)
+    result = evaluate(root, criteria, branch=branch, ci=False, pushing=True)
+    append_gate(root, result.verdict, result.signals, _work_label(branch), _now())
     print(render_gate(result))
     return 0 if result.passed else 1

@@ -91,6 +91,7 @@ gatejigi doctor
 [ok] managed-files: 9개 일치
 [ok] git-hooks: pre-commit, pre-push
 [ok] guard: claude, copilot
+[ok] usage: claude
 [warn] deny-rules: 권장 deny 규칙 없음: claude 11개 (gatejigi setup --dry-run 이 목록을 출력)
 [ok] scanner: gitleaks
 [warn] threat-model: THREAT-MODEL.md 가 빈 틀 그대로임: risk: high 작업의 gate 가 실패함
@@ -261,6 +262,16 @@ gatejigi run "주문 조회 API 에 기간 필터를 추가"
 - 같은 guard 규칙과 gate 를 거침. 종료 코드 0 은 모델이 작업을 끝냈다는 뜻이며 판정은 `gatejigi gate` 로 따로 확인
 - 옵션과 기록 위치는 `README.md` 의 "API 로 실행" 절
 - 이 절의 명령은 이 문서를 쓰면서 실행하지 않음
+
+### 사용량과 지표 보기
+
+```bash
+gatejigi usage            # 최근 7일, 작업별 토큰과 추정 비용
+gatejigi report           # 최근 7일, 통과율과 재작업
+```
+
+- 호스트 hook 이 자동으로 기록하므로 준비할 것 없음. 지원 호스트는 claude
+- 기록이 없으면 `gatejigi doctor` 의 `usage` 줄 확인
 
 ### 제거하기
 

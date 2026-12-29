@@ -9,16 +9,21 @@ from gatejigi.checks.commands import cmd_gate, cmd_hook, cmd_verify
 from gatejigi.errors import GatejigiError
 from gatejigi.evals.commands import ACTIONS as EVAL_ACTIONS
 from gatejigi.evals.commands import cmd_eval
-from gatejigi.hosts import eval_hosts, guard_hosts
+from gatejigi.hosts import eval_hosts, guard_hosts, usage_hosts
 from gatejigi.security.commands import cmd_guard, cmd_skill
 from gatejigi.setup.commands import cmd_doctor, cmd_setup, cmd_uninstall
+from gatejigi.usage.commands import GROUP_NAMES, cmd_report, cmd_usage, cmd_usage_hook
 
 Handler = Callable[[argparse.Namespace], int]
 GUARD_STAGE = "guard"
+USAGE_STAGE = "usage"
+HOOK_HOSTS = tuple(dict.fromkeys((*guard_hosts(), *usage_hosts())))
 
 
 def _hook(args: argparse.Namespace) -> int:
-    return cmd_guard(args) if args.stage == GUARD_STAGE else cmd_hook(args)
+    if args.stage == GUARD_STAGE:
+        return cmd_guard(args)
+    return cmd_usage_hook(args) if args.stage == USAGE_STAGE else cmd_hook(args)
 
 
 class CommandSpec(NamedTuple):
@@ -34,15 +39,15 @@ COMMANDS: dict[str, CommandSpec] = {
         CommandSpec("setup", "대상 프로젝트에 설정·스킬·hook·CI 를 적용", None, cmd_setup),
         CommandSpec("doctor", "설치 상태와 부족한 도구를 점검", None, cmd_doctor),
         CommandSpec("uninstall", "setup 이 쓴 관리 파일을 제거", None, cmd_uninstall),
-        CommandSpec("hook", "git hook, CI, 호스트 guard hook 이 부르는 진입점", None, _hook),
+        CommandSpec("hook", "git hook, CI, 호스트 hook 이 부르는 진입점", None, _hook),
         CommandSpec("update", "관리 파일을 새 버전으로 갱신", "P0.5", None),
         CommandSpec("verify", "검사를 실행하고 증거를 기록", None, cmd_verify),
         CommandSpec("gate", "증거로 통과 여부를 판정", None, cmd_gate),
         CommandSpec("run", "CLI 호스트 없이 모델 API 로 작업을 실행", None, cmd_run),
         CommandSpec("skill", "스킬 점검과 외부 스킬 기록 확인", None, cmd_skill),
         CommandSpec("eval", "평가 케이스 실행과 기준선 대비 회귀 판정", None, cmd_eval),
-        CommandSpec("usage", "토큰·비용 사용량 조회", "P6", None),
-        CommandSpec("report", "주간 지표 보고", "P6", None),
+        CommandSpec("usage", "토큰·비용 사용량 조회", None, cmd_usage),
+        CommandSpec("report", "주간 지표 보고", None, cmd_report),
         CommandSpec("worktrees", "병합된 worktree 정리", "P5", None),
     )
 }
@@ -55,7 +60,7 @@ def _build_parser() -> argparse.ArgumentParser:
     for spec in COMMANDS.values():
         label = spec.summary if spec.handler else f"{spec.summary} (준비 중)"
         p = sub.add_parser(spec.name, help=label, description=label)
-        if spec.name in ("setup", "doctor", "uninstall", "verify", "gate", "hook", "run", "eval"):
+        if spec.name not in ("update", "skill", "worktrees"):
             p.add_argument("--root", default=".", help="대상 프로젝트 경로 (기본: 현재 디렉터리)")
         if spec.name in ("setup", "uninstall"):
             p.add_argument("--yes", action="store_true", help="확인 없이 적용")
@@ -134,9 +139,15 @@ def _build_parser() -> argparse.ArgumentParser:
             p.add_argument("--branch", help="작업 문서를 찾을 브랜치 이름 (기본: 현재 브랜치)")
             p.add_argument("--ci", action="store_true", help="CI 기준으로 판정")
             p.add_argument("--format", choices=("text", "json"), default="text", help="출력 형식")
+        if spec.name in ("usage", "report"):
+            p.add_argument("--since", help="이 날짜(YYYY-MM-DD)부터 집계 (기본: 7일 전)")
+        if spec.name == "usage":
+            p.add_argument("--by", choices=GROUP_NAMES, default="work", help="묶는 기준")
         if spec.name == "hook":
-            p.add_argument("stage", choices=("pre-commit", "pre-push", "ci", GUARD_STAGE))
-            p.add_argument("--host", choices=guard_hosts(), help="guard 단계를 부르는 호스트")
+            p.add_argument(
+                "stage", choices=("pre-commit", "pre-push", "ci", GUARD_STAGE, USAGE_STAGE)
+            )
+            p.add_argument("--host", choices=HOOK_HOSTS, help="guard·usage 단계를 부르는 호스트")
     return parser
 
 

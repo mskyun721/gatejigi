@@ -87,6 +87,10 @@ def require_top_level(root: Path) -> None:
         raise GatejigiError(f"저장소 최상위가 아님: {root} (최상위에서 실행)")
 
 
+def is_ignored(root: Path, path: str) -> bool:
+    return _run(root, ("check-ignore", "-q", "--", path), None).returncode == 0
+
+
 def tree_hash(root: Path) -> str:
     """Git tree hash of the working tree: tracked and untracked files, ignored ones excluded."""
     return _with_snapshot_index(root, lambda env: git(root, "write-tree", env=env))
