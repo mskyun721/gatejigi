@@ -84,6 +84,27 @@ def read_responses(path: Path) -> Iterator[Response]:
     yield from found.values()
 
 
+def read_answers(path: Path, calls: frozenset[str]) -> dict[str, str]:
+    """What became of these tool calls. A refused call is marked with the kind of refusal."""
+    found: dict[str, str] = {}
+    with path.open(encoding="utf-8", errors="replace") as handle:
+        for line in handle:
+            if '"tool_result"' not in line:
+                continue
+            try:
+                entry = json.loads(line)
+                blocks = [b for b in entry["message"]["content"] if isinstance(b, dict)]
+            except (ValueError, KeyError, TypeError):
+                continue
+            denial = entry.get("toolDenialKind")
+            answer = "refused" if denial == "user-rejected" else "blocked" if denial else "ran"
+            for block in blocks:
+                call = block.get("tool_use_id")
+                if isinstance(call, str) and call in calls:
+                    found[call] = answer
+    return found
+
+
 def usage_registered(text: str) -> bool:
     """True when every event that usage is read on calls the usage hook."""
     try:
@@ -101,6 +122,7 @@ def usage_registered(text: str) -> bool:
 USAGE = UsageCodec(
     parse=parse_event,
     read=read_responses,
+    answers=read_answers,
     warn=lambda text: json.dumps({"systemMessage": text}, ensure_ascii=False),
     registered=usage_registered,
 )

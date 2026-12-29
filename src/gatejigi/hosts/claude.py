@@ -1,5 +1,6 @@
 import json
 from collections.abc import Sequence
+from dataclasses import replace
 
 from gatejigi.errors import GatejigiError
 from gatejigi.hosts import claude_eval, claude_usage
@@ -21,6 +22,16 @@ _WRITE_TOOLS = ("Edit", "Write", "MultiEdit", "NotebookEdit")
 
 def parse_guard(payload: object) -> GuardRequest:
     """Read a pre-tool-use event. Tools are told apart by their input, not by their name."""
+    request = _parse_call(payload)
+    session, call = (payload.get(k) for k in ("session_id", "tool_use_id"))
+    return replace(
+        request,
+        session=session if isinstance(session, str) else "",
+        call=call if isinstance(call, str) else "",
+    )
+
+
+def _parse_call(payload: object) -> GuardRequest:
     if not isinstance(payload, dict):
         raise GatejigiError("hook 입력이 객체가 아님")
     cwd = payload.get("cwd")

@@ -127,7 +127,7 @@ class GuardRule:
     id: str
     target: Literal["command", "path"]
     pattern: str
-    action: Literal["ask", "deny"]
+    action: Literal["ask", "deny", "observe"]
     reason: str
 
 
@@ -343,8 +343,10 @@ def parse_guard(raw: dict) -> tuple[GuardRule, ...]:
             )
         if target not in ("command", "path"):
             raise GatejigiError(f"{CONFIG_NAME} 의 guard.rule {name}: target 은 command 또는 path")
-        if action not in ("ask", "deny"):
-            raise GatejigiError(f"{CONFIG_NAME} 의 guard.rule {name}: action 은 ask 또는 deny")
+        if action not in ("ask", "deny", "observe"):
+            raise GatejigiError(
+                f"{CONFIG_NAME} 의 guard.rule {name}: action 은 ask, deny, observe 중 하나"
+            )
         if any(rule.id == name for rule in rules):
             raise GatejigiError(f"{CONFIG_NAME} 의 guard.rule id 중복: {name}")
         rules.append(GuardRule(name, target, pattern, action, " ".join(reason.split())))

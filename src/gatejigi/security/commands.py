@@ -1,4 +1,5 @@
 import argparse
+import contextlib
 import dataclasses
 import json
 import sys
@@ -20,6 +21,7 @@ from gatejigi.security.guard import (
 )
 from gatejigi.security.skills_lock import LOCK_PATH, check_lock
 from gatejigi.security.vet import content_hash, render_report, vet_path
+from gatejigi.usage import guard_log
 
 PREFIX = "gatejigi guard"
 
@@ -66,7 +68,12 @@ def decide(request: GuardRequest, fallback_cwd: Path) -> tuple[str, str] | None:
     else:
         findings = check_path(rules, root, cwd, request.path, write=request.kind == "write")
         findings += check_glob(rules, request.glob)
-    return _verdict(findings, root)
+    verdict = _verdict(findings, root)
+    if findings:
+        with contextlib.suppress(Exception):  # the decision stands whether or not it is recorded
+            decision = verdict[0] if verdict else guard_log.OBSERVE
+            guard_log.record(root, request, decision, {f.rule: f.action for f in findings})
+    return verdict
 
 
 def _verdict(findings: list[Finding], root: Path) -> tuple[str, str] | None:

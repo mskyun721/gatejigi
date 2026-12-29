@@ -15,6 +15,8 @@ class GuardRequest:
     command: str = ""
     path: str = ""
     glob: str = ""  # file names a content search is narrowed to
+    session: str = ""
+    call: str = ""  # the host's id of this tool call, to look its answer up later
 
 
 @dataclass(frozen=True)
@@ -118,6 +120,8 @@ class Response:
 class UsageCodec:
     parse: Callable[[object], UsageEvent | None]
     read: Callable[[Path], Iterable[Response]]
+    # (session file, call ids) -> what became of each call: ran, refused by the person, or blocked
+    answers: Callable[[Path, frozenset[str]], dict[str, str]]
     warn: Callable[[str], str]  # message -> text the host shows to the user
     registered: Callable[[str], bool]  # does this settings text call the usage hook?
 

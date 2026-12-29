@@ -116,8 +116,8 @@ def test_a_rule_added_in_the_working_copy_applies_at_once(repo):
 @pytest.mark.parametrize(
     ("fields", "message"),
     [
-        ({"action": "allow"}, "action 은 ask 또는 deny"),
-        ({"action": "gate"}, "action 은 ask 또는 deny"),
+        ({"action": "allow"}, "action 은 ask, deny, observe 중 하나"),
+        ({"action": "gate"}, "action 은 ask, deny, observe 중 하나"),
         ({"target": "tool"}, "target 은 command 또는 path"),
         ({"reason": None}, "id, target, pattern, action, reason 필요"),
         ({"id": "a b"}, "영문·숫자"),
