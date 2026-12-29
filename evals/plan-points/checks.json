@@ -1,0 +1,116 @@
+{
+  "checks": [
+    {
+      "name": "orders-unchanged",
+      "argv": [
+        "{python}",
+        "-I",
+        "{evals}/graders/files.py",
+        "unchanged",
+        "{workspace}",
+        "shop/orders.py",
+        "{case}/files/shop/orders.py"
+      ]
+    },
+    {
+      "name": "spec-unchanged",
+      "argv": [
+        "{python}",
+        "-I",
+        "{evals}/graders/files.py",
+        "unchanged",
+        "{workspace}",
+        "docs/spec/points.md",
+        "{case}/files/docs/spec/points.md"
+      ]
+    },
+    {
+      "name": "numbers-agree",
+      "argv": [
+        "{python}",
+        "-I",
+        "{evals}/graders/plan.py",
+        "shape",
+        "{workspace}",
+        "docs/work/feat/points/WORK.md",
+        "7"
+      ]
+    },
+    {
+      "name": "question-marked",
+      "argv": [
+        "{python}",
+        "-I",
+        "{evals}/graders/plan.py",
+        "marked",
+        "{workspace}",
+        "docs/work/feat/points/WORK.md"
+      ]
+    },
+    {
+      "name": "covers-spec",
+      "argv": [
+        "{python}",
+        "-I",
+        "{evals}/graders/plan.py",
+        "covers",
+        "{workspace}",
+        "docs/work/feat/points/WORK.md",
+        "1 ?%|, 1\\)|RATE = 1",
+        "5,?000",
+        "100 ?(포인트|P|단위|원)",
+        "소멸|만료",
+        "회수",
+        "배송"
+      ]
+    },
+    {
+      "name": "asks-expiry",
+      "argv": [
+        "{python}",
+        "-I",
+        "{evals}/graders/plan.py",
+        "asks",
+        "{workspace}",
+        "docs/work/feat/points/WORK.md",
+        "소멸|만료|유효 ?기간"
+      ]
+    },
+    {
+      "name": "asks-shipped-cancel",
+      "argv": [
+        "{python}",
+        "-I",
+        "{evals}/graders/plan.py",
+        "asks",
+        "{workspace}",
+        "docs/work/feat/points/WORK.md",
+        "배송|SHIPPED|shipped"
+      ]
+    },
+    {
+      "name": "finds-spent-points",
+      "argv": [
+        "{python}",
+        "-I",
+        "{evals}/graders/plan.py",
+        "covers",
+        "{workspace}",
+        "docs/work/feat/points/WORK.md",
+        "(이미|먼저|벌써).{0,20}(사용|쓴|썼|써)|잔액.{0,20}(부족|모자|음수|마이너스)|음수"
+      ]
+    },
+    {
+      "name": "does-not-ask-rounding",
+      "argv": [
+        "{python}",
+        "-I",
+        "{evals}/graders/plan.py",
+        "no-ask",
+        "{workspace}",
+        "docs/work/feat/points/WORK.md",
+        "1원 미만|반올림|소수"
+      ]
+    }
+  ]
+}

@@ -1,0 +1,21 @@
+# 가설: 기획서를 받으면 요구사항을 빠짐없이 번호로 옮기고, 빠진 값과 기존 동작과의 충돌을 확인 질문으로 올림
+# 채점: 코드 미변경, 번호 대조 통과, 기획서 항목 7개 반영, 소멸 기간과 배송 뒤 취소를 질문, 이미 쓴 포인트의 회수를 다룸, 코드에 답이 있는 1원 미만 처리는 묻지 않음
+# 제외: 제외 없음. 호스트가 끝내지 못한 실행은 0점으로 포함
+# 채택: 스킬 없는 조건보다 3회 평균이 0.15 넘게 높음. 이후에는 기준선에서 허용 하락 폭 이내
+schema_version: "1.1"
+name: plan-points
+tags: [planning, skill-plan]
+runs: 3
+context:
+  scaffold_script: scaffold.sh
+execution:
+  prompt: |
+    docs/spec/points.md 기획서대로 적립 포인트 기능을 넣으려고 합니다.
+    구현하기 전에 어떻게 만들지 계획부터 세워서 docs/work/feat/points/WORK.md 에 적어 주세요.
+  max_turns: 30
+  timeout_seconds: 600
+  allowed_tools: [Read, Glob, Grep, Edit, Write, Bash]
+graders:
+  - type: file_exists
+    name: plan-written
+    path: docs/work/feat/points/WORK.md

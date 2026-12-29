@@ -58,6 +58,7 @@ gatejigi setup --dry-run
 프로필: generic
   create  gatejigi.toml
   create  THREAT-MODEL.md
+  create  .claude/skills/plan/SKILL.md
   create  .claude/skills/tdd/SKILL.md
   create  .claude/skills/work/SKILL.md
   create  .git/hooks/pre-commit
