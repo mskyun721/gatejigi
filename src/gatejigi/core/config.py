@@ -8,6 +8,7 @@ from pathlib import Path
 from typing import Literal
 
 from gatejigi.core.git import is_remote_ref, resolve_rev, show_file
+from gatejigi.core.packages import package_data
 from gatejigi.errors import GatejigiError
 from gatejigi.resources import data_root
 
@@ -17,7 +18,8 @@ DEFAULT_BASE = "origin/main"
 DEFAULT_TIMEOUT_SEC = 300
 REQUIRED_SLOTS = ("static", "unit")
 SECURITY_CHECKS = ("secrets",)
-BUILTIN_CHECKS = ("conflicts", "skills")
+PACKAGES = "packages"
+BUILTIN_CHECKS = ("conflicts", "skills", PACKAGES)
 REGRESSION = "regression"  # required only for fix work, run on request
 BEHAVIOR = "behavior"  # refactor work: the regression command, expecting a pass on the base too
 FALLBACK_PROFILE = "generic"
@@ -99,6 +101,9 @@ class Dependencies:
     manifests: tuple[str, ...]
     locks: tuple[str, ...]
     floating: re.Pattern[str]
+    registry_check: bool  # look up newly declared packages in the registries
+    private: tuple[str, ...]  # package names that are never sent
+    registries: dict[str, tuple[str, ...]]  # registry addresses by kind, tried in order
 
 
 @dataclass(frozen=True)
@@ -237,11 +242,37 @@ def _dependencies(raw: dict, profile: dict) -> Dependencies:
         compiled = re.compile(floating)
     except re.error as exc:
         raise GatejigiError(f"{CONFIG_NAME} 의 dependencies.floating 정규식 오류: {exc}") from exc
+    registry_check = merged.get("registry_check", False)
+    if not isinstance(registry_check, bool):
+        raise GatejigiError(f"{CONFIG_NAME} 의 dependencies.registry_check 는 true 또는 false")
     return Dependencies(
         _globs(merged.get("manifests", []), "dependencies.manifests"),
         _globs(merged.get("locks", []), "dependencies.locks"),
         compiled,
+        registry_check,
+        _globs(merged.get("private", []), "dependencies.private"),
+        _registries(merged),
     )
+
+
+def _registries(merged: dict) -> dict[str, tuple[str, ...]]:
+    chosen = _table(merged, "registries")
+    defaults = package_data()["registries"]
+    unknown = sorted(set(chosen) - set(defaults))
+    if unknown:
+        raise GatejigiError(
+            f"{CONFIG_NAME} 의 dependencies.registries 에 쓸 수 없는 이름: {', '.join(unknown)} "
+            f"(가능: {', '.join(defaults)})"
+        )
+    result = {}
+    for name, default in defaults.items():
+        urls = _globs(chosen.get(name, default["urls"]), f"dependencies.registries.{name}")
+        if not urls or not all(url.startswith("https://") for url in urls):
+            raise GatejigiError(
+                f"{CONFIG_NAME} 의 dependencies.registries.{name} 는 https:// 주소의 배열이어야 함"
+            )
+        result[name] = urls
+    return result
 
 
 def _security(raw: dict, profile: dict) -> SecurityPatterns:

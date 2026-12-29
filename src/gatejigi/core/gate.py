@@ -10,6 +10,7 @@ from gatejigi.core.config import (
     BUILTIN_CHECKS,
     CONFIG_NAME,
     LOCK_NAME,
+    PACKAGES,
     REGRESSION,
     REQUIRED_SLOTS,
     Criteria,
@@ -24,7 +25,7 @@ from gatejigi.core.db import (
     touched,
     unblocked_findings,
 )
-from gatejigi.core.deps import find_dependency_issues
+from gatejigi.core.deps import find_dependency_issues, needs_lookup
 from gatejigi.core.evidence import Evidence, read_evidence
 from gatejigi.core.git import (
     changed_lines,
@@ -49,7 +50,11 @@ from gatejigi.resources import data_root
 
 OMIT_WORKDOC_MAX_LINES = 50
 LARGE_CHANGE_LINES = 500
-BUILTIN_HASHES = {"conflicts": "builtin:conflicts:1", "skills": "builtin:skills:1"}
+BUILTIN_HASHES = {
+    "conflicts": "builtin:conflicts:1",
+    "skills": "builtin:skills:1",
+    PACKAGES: "builtin:packages:1",
+}
 SKILLS = "skills"
 THREAT_MODEL = "THREAT-MODEL.md"
 THREAT_MODEL_SOURCE = "templates/defaults/THREAT-MODEL.md"
@@ -133,6 +138,7 @@ def _check_failures(
     since: str | None,
     baseline: Baseline,
     db_changed: bool,
+    lookup: bool,
 ) -> tuple[list[str], list[str], list[str], list[str]]:
     failures, acks, warnings, incomplete = [], [], [], []
     checks = criteria.config.checks
@@ -140,7 +146,9 @@ def _check_failures(
     required = [
         name
         for name in dict.fromkeys((*REQUIRED_SLOTS, *BUILTIN_CHECKS, *checks))
-        if name != REGRESSION and (db_changed or name not in criteria.config.db.checks)
+        if name != REGRESSION
+        and (db_changed or name not in criteria.config.db.checks)
+        and (lookup or name != PACKAGES)
     ]
     if work_type == "fix":
         required.append(REGRESSION)
@@ -166,6 +174,8 @@ def _check_failures(
         elif result.status == "passed":
             if name == SKILLS and result.summary.get("review"):
                 acks.append(f"스킬 점검: {result.note} (gatejigi verify --only {SKILLS})")
+            if name == PACKAGES and result.summary.get("review"):
+                acks.append(f"{result.note} — 이름이 맞는지, 믿을 수 있는지 확인")
             for finding in [f for f in result.findings if f.state == "accepted"]:
                 acks.append(
                     Note(
@@ -176,12 +186,13 @@ def _check_failures(
                     )
                 )
         elif result.status == "blocked":
-            security = name in checks and checks[name].security
+            security = name == PACKAGES or (name in checks and checks[name].security)
             message = f"{name}: 실행하지 못함 ({result.note or '사유 없음'})"
             if name == REGRESSION:
                 acks.append(message + " — 지정 검토자 확인 필요")
             elif security and not ci:
-                incomplete.append(message + " — 도구 설치 후 다시 실행. CI 에서는 실패")
+                fix = "네트워크 확인" if name == PACKAGES else "도구 설치"
+                incomplete.append(f"{message} — {fix} 후 다시 실행. CI 에서는 실패")
             else:
                 failures.append(message)
         elif result.status == "flaky" and name in quarantined:
@@ -319,7 +330,14 @@ def evaluate(
     else:
         work = work_key(branch)
         check_failures, check_acks, check_warnings, incomplete = _check_failures(
-            criteria, evidence, ci, work[0] if work else None, since, baseline, db_changed
+            criteria,
+            evidence,
+            ci,
+            work[0] if work else None,
+            since,
+            baseline,
+            db_changed,
+            needs_lookup(criteria.config.dependencies, since, paths),
         )
         failures += check_failures
         acks += check_acks

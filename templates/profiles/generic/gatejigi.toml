@@ -29,5 +29,11 @@ base = "origin/main"
 # [checks.db-migrate]
 # argv = ["<빈 DB 와 직전 스키마에 마이그레이션을 적용하는 명령>"]
 
+# 새로 추가한 패키지가 공개 레지스트리에 있는지 확인. 켜면 추가한 패키지 이름이 레지스트리로
+# 전송되므로 사내 패키지 이름은 private 에 적음.
+# [dependencies]
+# registry_check = true
+# private = ["<사내 패키지 이름 패턴>"]
+
 [risk]
 paths = ["**/auth/**", "**/security/**"]

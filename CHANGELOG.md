@@ -1,5 +1,10 @@
 # Changelog
 
+## 0.25.0
+
+- `packages` 검사: 새로 추가한 패키지가 공개 레지스트리에 없으면 실패, PyPI·npm 에 30일 안에 처음 공개됐으면 사람 확인. `[dependencies]` 의 `registry_check = true` 로 켜며 기본은 꺼짐
+- `[checks.packages]` 는 예약된 이름. 같은 이름의 검사를 쓰던 프로젝트는 이름을 바꿔야 함
+
 ## 0.24.0
 
 - `gatejigi update`: 설치된 버전에 프로젝트를 맞춤. `gatejigi.toml` 의 버전, 고치지 않은 스킬과 CI workflow 를 갱신. 직접 고친 파일은 그대로 두고 새 배포본과의 차이를 출력하며, 고친 CI workflow 도 설치할 버전은 함께 올림
