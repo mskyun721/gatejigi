@@ -18,10 +18,18 @@ from gatejigi.setup.plan import (
     Action,
 )
 
-__all__ = ["apply_plan", "check", "safe_dest", "uninstall", "UninstallResult"]
+__all__ = [
+    "UninstallResult",
+    "apply_plan",
+    "check",
+    "prune_empty_parents",
+    "safe_dest",
+    "uninstall",
+    "write_atomic",
+]
 
 
-def _write_atomic(target: Path, data: bytes, mode: int) -> None:
+def write_atomic(target: Path, data: bytes, mode: int) -> None:
     target.parent.mkdir(parents=True, exist_ok=True)
     fd, tmp = tempfile.mkstemp(dir=target.parent, prefix=".gatejigi-")
     try:
@@ -52,13 +60,13 @@ def apply_plan(root: Path, actions: Sequence[Action], lock: Lock) -> None:
             existing = target.read_bytes() if target.is_file() else b""
             if existing and not existing.endswith(b"\n"):
                 existing += b"\n"
-            _write_atomic(target, existing + action.content, action.mode)
+            write_atomic(target, existing + action.content, action.mode)
             if action.dest == IGNORE_FILE:
                 line = action.content.decode("utf-8").rstrip("\n")
                 if line not in lock.gitignore_lines:
                     lock.gitignore_lines.append(line)
         else:
-            _write_atomic(target, action.content, action.mode)
+            write_atomic(target, action.content, action.mode)
             if action.managed and action.source:
                 lock.files[action.dest] = LockEntry(sha256_bytes(action.content), action.source)
 
@@ -80,7 +88,7 @@ class UninstallResult:
     missing: list[str] = field(default_factory=list)
 
 
-def _prune_empty_parents(root: Path, path: Path) -> None:
+def prune_empty_parents(root: Path, path: Path) -> None:
     base = root.resolve()
     parent = path.parent
     while parent != base and base in parent.parents:
@@ -114,7 +122,7 @@ def uninstall(root: Path, lock: Lock) -> UninstallResult:
             result.kept_modified.append(dest)
         else:
             path.unlink()
-            _prune_empty_parents(root, path)
+            prune_empty_parents(root, path)
             result.removed.append(dest)
 
     for dest, stage in hooks.items():
@@ -133,7 +141,7 @@ def uninstall(root: Path, lock: Lock) -> UninstallResult:
             continue
         if path.read_bytes() == (data_root() / codec.source).read_bytes():
             path.unlink()
-            _prune_empty_parents(root, path)
+            prune_empty_parents(root, path)
             result.removed.append(dest)
         elif codec.registered(path.read_text("utf-8", "replace")):
             result.kept_modified.append(dest)
@@ -147,7 +155,7 @@ def uninstall(root: Path, lock: Lock) -> UninstallResult:
     shipped = (data_root() / PR_TEMPLATE_SOURCE).read_bytes()
     if template.is_file() and template.read_bytes() == shipped:
         template.unlink()
-        _prune_empty_parents(root, template)
+        prune_empty_parents(root, template)
         result.removed.append(PR_TEMPLATE)
 
     if lock.gitignore_lines and ignore.is_file():

@@ -1,23 +1,14 @@
-import pytest
-
 from gatejigi.cli import COMMANDS, main
 
 
 def test_version(capsys):
     assert main(["--version"]) == 0
-    assert "0.23.1" in capsys.readouterr().out
+    assert "0.24.0" in capsys.readouterr().out
 
 
 def test_no_command_prints_help_and_returns_2(capsys):
     assert main([]) == 2
     assert "setup" in capsys.readouterr().out
-
-
-@pytest.mark.parametrize("name", [n for n, c in COMMANDS.items() if c.handler is None])
-def test_unimplemented_commands_exit_2(name, capsys):
-    assert main([name]) == 2
-    err = capsys.readouterr().err
-    assert f"미구현: {name}" in err and COMMANDS[name].phase in err
 
 
 def test_all_designed_commands_exist():

@@ -1,5 +1,10 @@
 # Changelog
 
+## 0.24.0
+
+- `gatejigi update`: 설치된 버전에 프로젝트를 맞춤. `gatejigi.toml` 의 버전, 고치지 않은 스킬과 CI workflow 를 갱신. 직접 고친 파일은 그대로 두고 새 배포본과의 차이를 출력하며, 고친 CI workflow 도 설치할 버전은 함께 올림
+- `gatejigi setup`: 다른 버전으로 설치된 프로젝트에서 `gatejigi.lock` 의 버전을 바꾸지 않고 `gatejigi update` 를 안내
+
 ## 0.23.1
 
 - `gatejigi verify`: 비밀 스캔이 `.gitleaksignore` 를 적용하지 않던 오류 수정. 임시 폴더의 절대 경로로 스캔해 목록의 경로와 맞지 않았음

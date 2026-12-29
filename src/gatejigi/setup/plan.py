@@ -18,6 +18,7 @@ THREAT_MODEL_SOURCE = "templates/defaults/THREAT-MODEL.md"
 PR_TEMPLATE = ".github/pull_request_template.md"
 PR_TEMPLATE_SOURCE = "templates/defaults/pull_request_template.md"
 _PR_TEMPLATE_DIRS = (".github", ".", "docs")
+VERSION_MARK = "{{gatejigi_version}}"
 HOOK_STAGES = ("pre-commit", "pre-push")
 UNSET_SOURCE = b"<owner>/<repo>"
 _CI_DEST = {"github-actions": ".github/workflows/gatejigi.yml"}
@@ -34,10 +35,10 @@ class Action:
     reason: str = ""
 
 
-def _render(source: str, det: Detection) -> bytes:
-    text = (data_root() / source).read_text(encoding="utf-8")
-    text = text.replace("{{gatejigi_version}}", __version__).replace("{{profile}}", det.profile)
-    return text.encode("utf-8")
+def render(source: str, *, profile: str = "", version: str = __version__) -> bytes:
+    data = (data_root() / source).read_bytes()
+    data = data.replace(VERSION_MARK.encode(), version.encode())
+    return data.replace(b"{{profile}}", profile.encode())
 
 
 def _file_action(
@@ -97,7 +98,9 @@ def build_plan(
     if (root / CONFIG_NAME).exists():
         actions.append(Action(CONFIG_NAME, "unchanged", source=config_source))
     else:
-        actions.append(Action(CONFIG_NAME, "create", _render(config_source, det), config_source))
+        actions.append(
+            Action(CONFIG_NAME, "create", render(config_source, profile=det.profile), config_source)
+        )
 
     # An empty frame for the project owner to fill in. An existing file is theirs.
     if (root / THREAT_MODEL).exists():
@@ -143,7 +146,7 @@ def build_plan(
         actions.append(Action(ci_dest, "skip", reason="지원하는 CI 없음"))
     else:
         source = f"templates/ci/{det.ci}.yml"
-        content = _render(source, det)
+        content = render(source, profile=det.profile)
         if UNSET_SOURCE in content:
             # A workflow that cannot install gatejigi would fail every run in the target project.
             reason = "gatejigi 설치 주소가 정해지지 않음: 저장소 공개 후 제공"

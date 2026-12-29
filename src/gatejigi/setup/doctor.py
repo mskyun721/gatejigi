@@ -45,7 +45,10 @@ def _config(root: Path) -> tuple[list[Finding], dict]:
     if str(pinned) == __version__:
         findings.append(Finding("ok", "version", f"gatejigi {__version__}"))
     else:
-        message = f"프로젝트는 {pinned} 로 고정, 설치된 것은 {__version__}"
+        message = (
+            f"프로젝트는 {pinned} 로 고정, 설치된 것은 {__version__}"
+            " (프로젝트를 올리려면 gatejigi update)"
+        )
         findings.append(Finding("warn", "version", message))
     return findings, config
 

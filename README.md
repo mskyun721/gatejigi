@@ -41,6 +41,28 @@ gatejigi setup
 
 적용 후 상태는 `gatejigi doctor` 로 점검한다. 프로젝트의 `.gitignore` 가 설치한 파일을 제외하면 `git-ignored` 로 알려 준다.
 
+## 새 버전으로 올리기
+
+```bash
+uv tool install --force git+https://github.com/mskyun721/gatejigi@v<버전>
+gatejigi update
+```
+
+설치된 gatejigi 의 버전에 프로젝트를 맞춘다. 무엇을 바꿀지 먼저 보여 주고, 확인을 받은 뒤 적용한다. 계획만 보려면 `--dry-run`, 확인을 생략하려면 `--yes` 를 쓴다.
+
+| 대상 | 동작 |
+|---|---|
+| `gatejigi.toml` | `[gatejigi].version` 한 줄만 변경. 새 버전이 읽지 못하는 설정이면 아무것도 쓰지 않고 중단 |
+| 고치지 않은 스킬·CI workflow | 새 내용으로 교체 |
+| 직접 고친 파일 | 그대로 둠. CI workflow 는 설치할 gatejigi 버전만 변경. 새 배포본에 다른 변경이 있으면 차이를 출력하므로 직접 반영 |
+| 새로 추가된 스킬 | 이미 스킬을 설치한 호스트에만 추가 |
+| 더 이상 배포하지 않는 파일 | 고치지 않았으면 삭제 |
+| 지웠거나 커밋되지 않아 없는 파일 | 다시 만들지 않음. `gatejigi setup` 으로 설치 |
+
+- 위협 모델, PR 템플릿, git hook, guard hook 설정은 바꾸지 않는다. 설정에 빠진 항목은 `gatejigi doctor` 가 알려 준다.
+- 프로젝트가 설치된 gatejigi 보다 새 버전이면 되돌리지 않고 중단한다.
+- 바뀐 파일은 `chore` 작업으로 커밋한다. CI 는 그 버전의 태그를 설치하므로 배포된 버전만 쓴다.
+
 ## 검사와 판정
 
 ```bash
@@ -575,7 +597,7 @@ gatejigi uninstall
 | `gatejigi doctor` | 설치 상태와 부족한 도구를 점검 | 사용 가능 |
 | `gatejigi uninstall` | setup 이 쓴 관리 파일을 제거 | 사용 가능 |
 | `gatejigi hook` | git hook, CI, 호스트 hook 이 부르는 진입점 | 사용 가능 |
-| `gatejigi update` | 관리 파일을 새 버전으로 갱신 | 준비 중 |
+| `gatejigi update` | 관리 파일을 새 버전으로 갱신 | 사용 가능 |
 | `gatejigi verify` | 검사를 실행하고 증거를 기록 | 사용 가능 |
 | `gatejigi gate` | 증거로 통과 여부를 판정 | 사용 가능 |
 | `gatejigi run` | CLI 호스트 없이 모델 API 로 작업을 실행 | 사용 가능 |
@@ -584,8 +606,6 @@ gatejigi uninstall
 | `gatejigi usage` | 토큰·비용 사용량 조회 | 사용 가능 |
 | `gatejigi report` | 주간 지표 보고 | 사용 가능 |
 | `gatejigi worktrees` | 병합된 worktree 정리 | 사용 가능 |
-
-준비 중인 명령은 안내를 출력하고 종료 코드 2 로 끝난다.
 
 ## 지원 호스트
 
