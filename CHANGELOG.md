@@ -1,5 +1,12 @@
 # Changelog
 
+## 0.15.1
+
+- guard: 와일드카드로 비밀 파일을 가리키는 읽기 거부 (`cat .env*`, `rg -g '.env*'`, 호스트 검색 도구의 파일 이름 필터)
+- guard: 저장소 하위 폴더에 있는 프로젝트의 `gatejigi.toml`, 호스트 설정, CI workflow 수정도 사용자 확인. 이전에는 저장소 최상위 파일만 확인
+- guard: 외부 스킬·플러그인 설치 명령(`npx skills add`, `claude plugin install` 등)은 사용자 확인
+- guard: git hook 을 끈 환경(`core.hooksPath=/dev/null`)에서 `2>/dev/null` 이 붙은 명령을 hook 수정으로 보던 오류 수정
+
 ## 0.15.0
 
 - guard 기본 규칙 추가: 파일·데이터를 외부로 보내는 명령(`curl`·`wget` 의 본문·파일 전송, `scp`, `rsync`, `sftp`, `nc`, `gh gist create`, `gh release upload`, 클라우드 저장소 업로드)은 사용자 확인. 이 컴퓨터(localhost)로만 보내는 HTTP 요청은 제외

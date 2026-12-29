@@ -33,6 +33,10 @@ def parse_guard(payload: object) -> GuardRequest:
         if not isinstance(command, str):
             raise GatejigiError("hook 입력의 command 가 문자열이 아님")
         return GuardRequest("command", cwd, command=command)
+    glob = tool_input.get("glob")
+    if isinstance(glob, str) and glob:
+        path = tool_input.get("path")
+        return GuardRequest("read", cwd, path=path if isinstance(path, str) else "", glob=glob)
     for key in _PATH_KEYS:
         value = tool_input.get(key)
         if isinstance(value, str) and value:

@@ -14,6 +14,7 @@ class GuardRequest:
     cwd: str = ""
     command: str = ""
     path: str = ""
+    glob: str = ""  # file names a content search is narrowed to
 
 
 @dataclass(frozen=True)

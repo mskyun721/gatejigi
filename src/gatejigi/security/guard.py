@@ -32,6 +32,9 @@ _HEREDOC = re.compile(r"<<-?[ \t]*(['\"]?)([A-Za-z_][A-Za-z0-9_]*)\1")
 _SEPARATOR = re.compile(r"[;|&(]")
 _GLOB = re.compile(r"[*?\[]")
 MAX_COMMAND = 50_000
+MAX_ALTERNATIVES = 200
+_BRACES = re.compile(r"\{([^{}]*)\}")
+_WILDCARD = re.compile(r"\*+|\?|\[[^\]]*\]")
 _BACKTICKS = re.compile(r"`([^`]*)`")
 _LOCAL = (".", "/", "~")
 # An address on this machine. The port ends at a slash, so user:password@host does not pass.
@@ -238,16 +241,58 @@ def _relative(root: Path, path: Path) -> str | None:
     return rel.lower()
 
 
-def _is_protected(rules: Rules, root: Path, path: Path) -> bool:
+def _glob_names(glob: str) -> list[str]:
+    """The last part of a glob, once for each {a,b} alternative."""
+    names = [glob.lower()]
+    while any(_BRACES.search(name) for name in names):
+        if len(names) > MAX_ALTERNATIVES:
+            break
+        expanded = []
+        for name in names:
+            found = _BRACES.search(name)
+            parts = found.group(1).split(",") if found else [""]
+            head, tail = (name[: found.start()], name[found.end() :]) if found else (name, "")
+            expanded += [head + part + tail for part in parts]
+        names = expanded
+    return [name.rsplit("/", 1)[-1] for name in names]
+
+
+def _names_secret(rules: Rules, glob: str) -> bool:
+    """Whether a glob is aimed at secret files. One that only sweeps them up (*, *.*) is not."""
+    if glob.startswith("!"):
+        return False
+    for name in _glob_names(glob):
+        bare = _WILDCARD.sub("", name)
+        if any(match_path(p, form) for p in rules.secret_except for form in (name, bare)):
+            continue
+        samples = {bare, _WILDCARD.sub("x", name)}
+        if any(sample and _is_secret(rules, Path(sample)) for sample in samples):
+            return True
+        plain = (p for p in rules.secret if "/" not in p and not _GLOB.search(p))
+        if name[:1] not in ("", "*", "?", "[") and any(match_path(name, p) for p in plain):
+            return True
+    return False
+
+
+def check_glob(rules: Rules, glob: str) -> list[Finding]:
+    """A content search narrowed to these file names."""
+    return [Finding("deny", f"비밀 파일 접근: {glob}")] if _names_secret(rules, glob) else []
+
+
+def _is_protected(rules: Rules, root: Path, cwd: Path, path: Path) -> bool:
     if any(path == d or d in path.parents for d in rules.protected_dirs):
         return True
-    rel = _relative(root, path)
-    if rel is None:
-        return False
-    return any(
-        match_path(pattern, rel) or (pattern.endswith("/**") and rel == pattern[:-3])
-        for pattern in rules.protected
-    )
+    # A project may sit below the repository top: its own folder counts as a top too.
+    tops = [root, cwd]
+    tops += [d for d in path.parents if d != root and (d / CONFIG_NAME).is_file()]
+    for top in tops:
+        rel = _relative(top, path)
+        if rel is not None and any(
+            match_path(pattern, rel) or (pattern.endswith("/**") and rel == pattern[:-3])
+            for pattern in rules.protected
+        ):
+            return True
+    return False
 
 
 def _project_path(rules: Rules, root: Path, forms: list[Path], action: str) -> PathRule | None:
@@ -272,7 +317,7 @@ def _classify(rules: Rules, root: Path, cwd: Path, raw: str) -> tuple[str | None
     denied = _project_path(rules, root, forms, "deny")
     if denied:
         return "secret", denied.reason
-    if any(_is_protected(rules, root, form) for form in forms):
+    if any(_is_protected(rules, root, cwd, form) for form in forms):
         return "protected", None
     asked = _project_path(rules, root, forms, "ask")
     if asked:
@@ -441,6 +486,22 @@ def _path_candidates(rules: Rules, program: str, args: list[str]) -> list[str]:
     return out
 
 
+def _glob_candidates(rules: Rules, program: str, args: list[str]) -> list[str]:
+    """The arguments that pick files by wildcard. Patterns, sentences and exclusions do not."""
+    out: list[str] = []
+    skip_pattern, excluded = program in rules.pattern_first, False
+    for arg in args:
+        if arg.startswith("--exclude"):
+            excluded = "=" not in arg
+        elif excluded:
+            excluded = False
+        elif skip_pattern and not arg.startswith("-"):
+            skip_pattern = False
+        elif _GLOB.search(arg) and not any(ch.isspace() for ch in arg):
+            out.append(arg.rsplit("=", 1)[1] if arg.startswith("-") and "=" in arg else arg)
+    return out
+
+
 def _inline_script(rules: Rules, program: str, args: list[str]) -> str | None:
     """The command text a shell or eval is asked to run, if any."""
     if program == "eval":
@@ -475,6 +536,8 @@ def _check(rules: Rules, root: Path, cwd: Path, command: str, depth: int) -> lis
         if redirect or program not in rules.name_only:
             for reason in sorted({r or "비밀 파일 접근" for k, r in found if k == "secret"}):
                 findings.append(Finding("deny", reason))
+            if any(_names_secret(rules, g) for g in _glob_candidates(rules, program, args)):
+                findings.append(Finding("deny", "비밀 파일 접근"))
         if (redirect and ">" in op) or (program and program not in rules.readers):
             for reason in sorted(
                 {r or "판정 기준·hook 파일 수정" for k, r in found if k == "protected"}

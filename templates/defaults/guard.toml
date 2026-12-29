@@ -335,6 +335,12 @@ args = [["install"], ["pip", "install"], ["add"]]
 unpinned = '==[0-9]'
 
 [[rule]]
+id = "install-skill"
+action = "ask"
+reason = "외부 스킬·플러그인 설치 (설치 전에 내용 검토)"
+text = '^(?!(echo|printf)\s)(\S+\s+)?((-\S+|dlx|x|exec|--)\s+)*(skills?|plugins?|extensions?)(@\S+)?\s+(-\S+\s+)*(marketplace\s+)?(add|install|i)(\s|$)'
+
+[[rule]]
 id = "send-http"
 action = "ask"
 reason = "외부 전송 (HTTP 로 파일·데이터를 보냄)"

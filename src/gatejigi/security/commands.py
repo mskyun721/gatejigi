@@ -11,7 +11,13 @@ from gatejigi.core.git import current_branch, git
 from gatejigi.errors import GatejigiError
 from gatejigi.hosts import HOSTS
 from gatejigi.hosts.base import GuardRequest
-from gatejigi.security.guard import Finding, check_command, check_path, load_rules
+from gatejigi.security.guard import (
+    Finding,
+    check_command,
+    check_glob,
+    check_path,
+    load_rules,
+)
 from gatejigi.security.skills_lock import LOCK_PATH, check_lock
 from gatejigi.security.vet import content_hash, render_report, vet_path
 
@@ -27,7 +33,10 @@ def _project_root(cwd: Path) -> tuple[Path, tuple[Path, ...]]:
         return cwd, ()
     if not top:
         return cwd, ()
-    return Path(top), ((cwd / hooks).resolve(),) if hooks else ()
+    folder = (cwd / hooks).resolve() if hooks else None
+    if folder is None or (folder.exists() and not folder.is_dir()):  # hooks off: /dev/null
+        return Path(top), ()
+    return Path(top), (folder,)
 
 
 def _gate(root: Path) -> tuple[str, str]:
@@ -56,6 +65,7 @@ def decide(request: GuardRequest, fallback_cwd: Path) -> tuple[str, str] | None:
         findings = check_command(rules, root, cwd, request.command)
     else:
         findings = check_path(rules, root, cwd, request.path, write=request.kind == "write")
+        findings += check_glob(rules, request.glob)
     return _verdict(findings, root)
 
 
