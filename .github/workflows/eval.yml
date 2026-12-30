@@ -22,6 +22,8 @@ jobs:
     permissions:
       contents: read
     env:
+      # The host refuses a plugin folder that holds hard links, uv's default for .venv on Linux.
+      UV_LINK_MODE: copy
       EVAL_MODEL: ${{ vars.GATEJIGI_EVAL_MODEL || 'sonnet' }}
       PR_MAX_COST_USD: ${{ vars.GATEJIGI_EVAL_PR_MAX_COST_USD || '5' }}
       FULL_MAX_COST_USD: ${{ vars.GATEJIGI_EVAL_FULL_MAX_COST_USD || '20' }}

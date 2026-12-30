@@ -556,6 +556,7 @@ uv run gatejigi eval compare --drop skills/plan/SKILL.md:9    # 이 줄을 뺐�
 | `GATEJIGI_EVAL_FULL_MAX_COST_USD` | 저장소 변수 | 전체 실행의 비용 상한 | 20 |
 
 - 평가는 명령 실행 권한을 주므로 Linux 에서는 `bubblewrap` 과 `socat` 이 필요하다. 없으면 호스트가 실행을 모두 거부한다. workflow 가 설치하고 `bwrap` 에만 user namespace 를 허용한다.
+- 호스트는 하드링크가 있는 플러그인 폴더도 거부한다. Linux 에서 `uv` 로 만든 `.venv` 가 저장소 안에 있으면 `UV_LINK_MODE=copy` 로 설치한다.
 - 비밀이 없으면 경고를 남기고 평가를 건너뛴다. 이때 job 은 성공하지만 회귀 판정은 없다.
 - fork 에서 온 PR 은 실행하지 않는다. PR 제목·본문·댓글은 프롬프트에 들어가지 않는다.
 - 같은 저장소 브랜치의 PR 은 hook 과 케이스 파일을 바꿀 수 있으므로 평가 단계의 키에 닿을 수 있다. 쓰기 권한을 가진 사람만 브랜치를 만들 수 있게 둔다.
