@@ -5,6 +5,7 @@ import sys
 from datetime import UTC, datetime
 from pathlib import Path
 
+from gatejigi.checks.excerpt import render_logs
 from gatejigi.checks.runner import run_command
 from gatejigi.checks.verify import run_verify
 from gatejigi.core.baseline import BASELINE_NAME, write_baseline
@@ -238,9 +239,13 @@ def _ci(root: Path) -> int:
     verify_code, evidence = _verify(
         root, criteria, [], branch, prove=kind == "fix", preserve=kind == "refactor"
     )
+    github = os.environ.get("GITHUB_ACTIONS") == "true"
+    logs = render_logs(root, evidence, github=github)
+    if logs:
+        print(logs)
     result = evaluate(root, criteria, branch=branch, ci=True)
     print(render_gate(result))
-    if os.environ.get("GITHUB_ACTIONS") == "true":
+    if github:
         for item in gate_items(result):
             command = _annotation(item)
             if command:
