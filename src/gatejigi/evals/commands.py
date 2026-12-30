@@ -6,6 +6,7 @@ import json
 import shutil
 import subprocess
 import tempfile
+from collections import Counter
 from dataclasses import asdict
 from datetime import UTC, datetime
 from pathlib import Path
@@ -31,6 +32,7 @@ from gatejigi.hosts.base import EvalReport, EvalRequest
 ACTIONS = ("run", "check", "compare")
 RESULT_NAME = "result.json"
 RESULT_SCHEMA = 1
+ERROR_CHARS = 500
 _LABELS = {"passed": "통과", "regressed": "하락", "unjudged": "판정 불가"}
 
 
@@ -115,6 +117,17 @@ def _score(
             for run in result.runs:
                 codec.discard(run.trace)
     return scores
+
+
+def _unfinished(report: EvalReport) -> list[str]:
+    """Why runs did not finish, one line per reason. The text is the host's: kept on one line."""
+    reasons = Counter(
+        " ".join("".join(c if c.isprintable() else " " for c in run.error).split())[:ERROR_CHARS]
+        for case in report.cases
+        for run in case.runs
+        if run.error
+    )
+    return [f"끝나지 못한 이유 ({n}회): {reason}" for reason, n in reasons.most_common()]
 
 
 def _document(report: EvalReport, scores: list[CaseScore], host: str) -> dict:
@@ -215,6 +228,9 @@ def _compare(root: Path, args: argparse.Namespace) -> int:
     target.write_text(json.dumps(document, ensure_ascii=False, indent=2) + "\n", "utf-8")
     print(f"비교: {what} (허용 폭 {margin:g})")
     print(f"결과: {target} (비용 ${document['cost_usd']:.2f})")
+    for side, report in zip(("전", "후"), reports, strict=True):
+        for line in _unfinished(report):
+            print(f"{side}: {line}")
     for difference in differences:
         print("\n".join(describe(difference)))
     if about and all(set(c.tags) & set(about) for c in selected):
@@ -270,6 +286,8 @@ def cmd_eval(args: argparse.Namespace) -> int:
         target = Path(args.out) if args.out else out_dir / RESULT_NAME
         target.write_text(json.dumps(document, ensure_ascii=False, indent=2) + "\n", "utf-8")
         print(f"결과: {target} (비용 ${report.cost_usd:.2f})")
+        for line in _unfinished(report):
+            print(line)
         expected, model, partial = [c.name for c in selected], report.model, report.partial
         if args.write_baseline:
             if partial:
