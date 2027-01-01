@@ -62,6 +62,8 @@ def judge(
             status, note = "unjudged", "기준선 없음"
         elif runs < MIN_RUNS:
             status, note = "unjudged", f"실행 {runs}회: {MIN_RUNS}회 미만은 판정하지 않음"
+        elif got.errors == runs:
+            status, note = "unjudged", "끝난 실행이 없어 판정하지 않음"
         elif got.score < base - baseline.allowed_drop:
             status, note = "regressed", f"허용 하락 {baseline.allowed_drop:g} 초과"
         else:

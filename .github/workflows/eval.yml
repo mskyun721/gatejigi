@@ -22,6 +22,8 @@ jobs:
     permissions:
       contents: read
     env:
+      # The host refuses a plugin folder that holds hard links, uv's default for .venv on Linux.
+      UV_LINK_MODE: copy
       EVAL_MODEL: ${{ vars.GATEJIGI_EVAL_MODEL || 'sonnet' }}
       PR_MAX_COST_USD: ${{ vars.GATEJIGI_EVAL_PR_MAX_COST_USD || '5' }}
       FULL_MAX_COST_USD: ${{ vars.GATEJIGI_EVAL_FULL_MAX_COST_USD || '20' }}
@@ -47,6 +49,24 @@ jobs:
         if: steps.credential.outputs.present == 'true'
         # 버전을 고정해 설치. 잠금 파일로 묶을 수 없는 전역 도구
         run: npm install -g @anthropic-ai/claude-code@2.1.352 # zizmor: ignore[adhoc-packages]
+      - name: Install the shell sandbox
+        if: steps.credential.outputs.present == 'true'
+        # The host refuses every run that was granted Bash when it cannot confine it.
+        # Ubuntu blocks user namespaces by default; the profile lifts that for bwrap alone.
+        run: |
+          sudo apt-get update -qq
+          sudo apt-get install -y --no-install-recommends bubblewrap socat
+          sudo tee /etc/apparmor.d/bwrap > /dev/null <<'EOF'
+          abi <abi/4.0>,
+          include <tunables/global>
+
+          profile bwrap /usr/bin/bwrap flags=(unconfined) {
+            userns,
+            include if exists <local/bwrap>
+          }
+          EOF
+          sudo systemctl reload apparmor
+          bwrap --ro-bind / / --proc /proc --dev /dev --unshare-all true
       - if: steps.credential.outputs.present == 'true'
         run: uv sync --locked
       - name: Cases of the changed skills, agents and hooks

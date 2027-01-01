@@ -266,6 +266,29 @@ def test_errored_runs_count_as_zero_and_a_stopped_run_is_incomplete(plugin, monk
     assert "[하락] two 0.67" in out and "끝나지 못한 실행 1회" in out and "중간에 멈춤" in out
 
 
+def test_reasons_of_unfinished_runs_are_printed_once_with_their_count(plugin, monkeypatch, capsys):
+    write_baseline(plugin, one=1.0, two=1.0)
+    boom = "sandbox missing\n::error::forged \x1b[31m" + "x" * 900
+    one, two = [(True, boom, "")] * 3, [(True, boom, ""), (True, "timeout", ""), (True, None, "")]
+    fake_host(monkeypatch, host_result({"one": one, "two": two}))
+    assert main(["eval", "run", "--root", str(plugin)]) == 1
+    lines = capsys.readouterr().out.splitlines()
+    reasons = [line for line in lines if line.startswith("끝나지 못한 이유")]
+    assert len(reasons) == 2 and "(4회): sandbox missing" in reasons[0]
+    assert reasons[1] == "끝나지 못한 이유 (1회): timeout"
+    # The text comes from a run: it must not start a workflow command or fill the log.
+    assert not [line for line in lines if line.startswith("::")]
+    assert "\x1b" not in reasons[0] and len(reasons[0]) < 600
+
+
+def test_case_whose_runs_all_failed_to_finish_is_unjudged(plugin, monkeypatch, capsys):
+    write_baseline(plugin, two=1.0)
+    fake_host(monkeypatch, host_result({"two": [(True, "no sandbox", "")] * 3}))
+    assert main(["eval", "run", "--root", str(plugin), "--tag", "hooks"]) == 2
+    out = capsys.readouterr().out
+    assert "[판정 불가] two" in out and "하락" not in out and "미완" in out
+
+
 def test_case_the_host_did_not_run_is_incomplete(plugin, monkeypatch, capsys):
     write_baseline(plugin, one=1.0, two=1.0)
     fake_host(monkeypatch, host_result({"two": three()}))
